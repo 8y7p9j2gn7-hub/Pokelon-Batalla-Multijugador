@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Batalla Pokémon GBA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gba-border: #2c3e50;
+            --gba-cream: #f8f8e8;
+            --gba-shadow: #c8c8b0;
+            --gba-blue: #3b82f6;
+            --gba-red: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'VT323', monospace;
+            background-color: #1a1f2c;
+            background-image: radial-gradient(#2d3748 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #1f2937;
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .font-pixel {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .pixelated {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Estilo de cajas GBA */
+        .gba-box {
+            background: var(--gba-cream);
+            border: 4px solid #2d3436;
+            border-radius: 10px;
+            box-shadow: inset -4px -4px 0px #d5d5be, inset 3px 3px 0px #ffffff, 0 4px 0 rgba(0,0,0,0.35);
+        }
+
+        .gba-status-box {
+            background: #f8f8d8;
+            border: 3px solid #2d3436;
+            border-radius: 10px 4px 10px 4px;
+            box-shadow: 3px 3px 0px rgba(0,0,0,0.35), inset 0 -3px 0 #d4d4aa;
+        }
+
+        .gba-btn {
+            font-family: 'Press Start 2P', monospace;
+            border: 3px solid #2d3436;
+            border-radius: 8px;
+            box-shadow: 0 4px 0 #2d3436;
+            transition: transform 0.08s, box-shadow 0.08s, filter 0.1s;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .gba-btn:hover:not(:disabled) {
+            filter: brightness(1.06);
+        }
+
+        .gba-btn:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #2d3436;
+        }
+
+        .gba-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Escenario de batalla GBA */
+        .battle-arena {
+            background: linear-gradient(180deg,
+                #5fb8f5 0%,
+                #94d5ff 36%,
+                #c6eeff 52%,
+                #78c850 52%,
+                #58a838 75%,
+                #48902c 100%
+            );
+            position: relative;
+            overflow: hidden;
+            border-bottom: 4px solid #2d3436;
+        }
+
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 50px;
+            animation: drift linear infinite;
+        }
+        @keyframes drift {
+            from { transform: translateX(-150px); }
+            to { transform: translateX(calc(100vw + 150px)); }
+        }
+
+        .platform-enemy {
+            background: radial-gradient(ellipse at center, #a0e068 0%, #68b840 60%, #488828 100%);
+            border: 3px solid #3c7020;
+            border-radius: 50%;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.18);
+        }
+
+        .platform-player {
+            background: radial-gradient(ellipse at center, #a8e870 0%, #70c048 65%, #4c9028 100%);
+            border: 3px solid #3c7020;
+            border-radius: 50%;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.2);
+        }
+
+        /* Barras de vida */
+        .hp-track {
+            background: #484848;
+            border: 2px solid #2d3436;
+            border-radius: 999px;
+            height: 12px;
+            overflow: hidden;
+            padding: 1px;
+        }
+
+        .hp-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s;
+        }
+
+        /* Animaciones de combate */
+        @keyframes anim-lunge-player {
+            0% { transform: translate(0, 0); }
+            35% { transform: translate(22px, -12px); }
+            100% { transform: translate(0, 0); }
+        }
+        @keyframes anim-lunge-enemy {
+            0% { transform: translate(0, 0); }
+            35% { transform: translate(-22px, 12px); }
+            100% { transform: translate(0, 0); }
+        }
+        @keyframes anim-shake {
+            0%, 100% { transform: translateX(0); }
+            15%, 45%, 75% { transform: translateX(-7px); filter: brightness(1.7) saturate(0.25); }
+            30%, 60%, 90% { transform: translateX(7px); filter: brightness(1.35); }
+        }
+        @keyframes anim-faint {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(42px); opacity: 0; }
+        }
+        @keyframes anim-spawn {
+            0% { transform: scale(0.35) translateY(14px); opacity: 0; filter: brightness(2.5); }
+            65% { transform: scale(1.06) translateY(-3px); opacity: 1; filter: brightness(1.2); }
+            100% { transform: scale(1) translateY(0); opacity: 1; filter: brightness(1); }
+        }
+        @keyframes float-idle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .sprite-idle { animation: float-idle 2.8s ease-in-out infinite; }
+        .lunge-player { animation: anim-lunge-player 0.36s ease-out !important; }
+        .lunge-enemy { animation: anim-lunge-enemy 0.36s ease-out !important; }
+        .hit-shake { animation: anim-shake 0.45s ease-in-out !important; }
+        .faint-down { animation: anim-faint 0.6s ease-in forwards !important; }
+        .spawn-in { animation: anim-spawn 0.42s ease-out !important; }
+
+        .battle-sprite-frame {
+            overflow: visible !important;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .battle-sprite-img {
+            max-width: clamp(92px, 22vw, 150px);
+            max-height: clamp(92px, 22vw, 150px);
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+
+        /* Indicadores flotantes en la arena */
+        @keyframes float-pop {
+            0% { transform: translate(-50%, 8px) scale(0.8); opacity: 0; }
+            20% { transform: translate(-50%, -6px) scale(1.08); opacity: 1; }
+            80% { transform: translate(-50%, -22px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -34px) scale(0.95); opacity: 0; }
+        }
+
+        .floating-popup {
+            position: absolute;
+            left: 50%;
+            top: 8%;
+            z-index: 40;
+            pointer-events: none;
+            white-space: nowrap;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 2px solid #2d3436;
+            box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+            animation: float-pop 1.15s ease-out forwards;
+        }
+
+        /* Barra de EXP */
+        .exp-track {
+            background: #1e293b;
+            border: 1px solid #2d3436;
+            border-radius: 999px;
+            height: 6px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .exp-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #3b82f6);
+            transition: width 0.5s ease;
+        }
+
+        /* Badges de estado */
+        .status-pill {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 7px;
+            padding: 2px 5px;
+            border-radius: 4px;
+            border: 1px solid #2d3436;
+            color: #fff;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+        }
+
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #2d3436; }
+        ::-webkit-scrollbar-thumb { background: #f8f8e8; border-radius: 4px; border: 2px solid #2d3436; }
+
+        /* Pokéball mini */
+        .pokeball-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #2d3436;
+            background: linear-gradient(180deg, #ef4444 45%, #2d3436 45%, #2d3436 55%, #ffffff 55%);
+            display: inline-block;
+        }
+        .pokeball-dot.fainted {
+            background: linear-gradient(180deg, #9ca3af 45%, #2d3436 45%, #2d3436 55%, #6b7280 55%);
+            opacity: 0.6;
+        }
+        .pokeball-dot.empty {
+            background: rgba(0,0,0,0.2);
+            border-style: dashed;
+        }
+
+        /* Badge de tipo */
+        .type-badge {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 3px 6px;
+            border-radius: 4px;
+            color: #fff;
+            text-shadow: 1px 1px 0 rgba(0,0,0,0.6);
+            border: 1px solid rgba(0,0,0,0.35);
+            display: inline-block;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-start p-2 sm:p-4">
+
+    <!-- Contenedor Principal -->
+    <div class="w-full max-w-5xl flex flex-col gap-3">
+
+        <!-- Cabecera Global -->
+        <header class="gba-box px-3 py-2 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-red-600 via-red-500 to-red-600 text-white" style="border-color:#2d3436;">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 border-gray-900 bg-white relative overflow-hidden flex-shrink-0 shadow">
+                    <div class="absolute top-0 left-0 right-0 h-1/2 bg-red-600 border-b-2 border-gray-900"></div>
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white border-2 border-gray-900 rounded-full"></div>
+                </div>
+                <div>
+                    <h1 class="font-pixel text-xs sm:text-base tracking-wide drop-shadow-[2px_2px_0_rgba(0,0,0,0.6)]">
+                        BATALLA POKÉMON GBA
+                    </h1>
+                    <p class="text-sm sm:text-base text-yellow-200 leading-none">Edición Clásica 6 vs 6</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btn-speed" onclick="toggleBattleSpeed()" class="gba-btn bg-cyan-300 text-gray-900 text-[10px] px-2.5 py-2" title="Velocidad de combate">
+                    ⚡ 1X
+                </button>
+                <button id="btn-bgm" onclick="toggleBgm()" class="gba-btn bg-purple-300 text-gray-900 text-[10px] px-2.5 py-2 flex items-center gap-1" title="Música GBA">
+                    <span>🎵</span>
+                    <span class="hidden sm:inline" id="bgm-label">BGM OFF</span>
+                </button>
+                <button id="btn-sound" onclick="toggleSound()" class="gba-btn bg-yellow-300 text-gray-900 text-[10px] px-2.5 py-2 flex items-center gap-1" title="Activar/Desactivar sonido">
+                    <span id="sound-icon">🔊</span>
+                    <span class="hidden sm:inline" id="sound-label">SONIDO</span>
+                </button>
+                <button id="btn-nav-builder" onclick="confirmBackToBuilder()" class="hidden gba-btn bg-white text-gray-900 text-[10px] px-2.5 py-2">
+                    EQUIPO
+                </button>
+            </div>
+        </header>
+
+        <!-- ==================== VISTA 1: CONSTRUCTOR DE EQUIPO ==================== -->
+        <section id="view-builder" class="flex flex-col gap-3">
+
+            <!-- Panel Superior: Tu Equipo (6 Huecos) + Controles de Inicio -->
+            <div class="gba-box p-3 sm:p-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h2 class="font-pixel text-xs sm:text-sm text-gray-900 flex items-center gap-2">
+                            <span>TU EQUIPO</span>
+                            <span id="team-count-badge" class="bg-blue-600 text-white px-2 py-0.5 rounded text-[10px]">0/6</span>
+                        </h2>
+                        <p class="text-lg text-gray-700">Elige hasta 6 Pokémon para formar tu equipo antes de combatir.</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1.5 bg-white/80 border-2 border-gray-800 rounded-lg px-2 py-1">
+                            <span class="font-pixel text-[9px] text-gray-700">MODO:</span>
+                            <select id="mode-select" onchange="onBattleModeChange()" class="bg-transparent text-lg font-bold text-gray-900 focus:outline-none cursor-pointer">
+                                <option value="cpu">vs CPU / Entrenadores</option>
+                                <option value="online">🌐 Multijugador (Código)</option>
+                            </select>
+                        </div>
+                        <div id="cpu-rival-box" class="flex items-center gap-1.5 bg-white/80 border-2 border-gray-800 rounded-lg px-2 py-1">
+                            <span class="font-pixel text-[9px] text-gray-700">RIVAL:</span>
+                            <select id="rival-select" class="bg-transparent text-lg font-bold text-gray-900 focus:outline-none cursor-pointer">
+                                <option value="random">Aleatorio</option>
+                                <option value="azul">Rival Azul (Kanto)</option>
+                                <option value="maximo">Campeón Máximo (Hoenn)</option>
+                                <option value="cintia">Campeona Cintia (Sinnoh)</option>
+                                <option value="legendario">Liga Legendaria</option>
+                            </select>
+                        </div>
+                        <button onclick="fillRandomTeam()" class="gba-btn bg-amber-300 text-gray-900 text-[10px] px-3 py-2">
+                            🎲 ALEATORIO
+                        </button>
+                        <button onclick="clearTeam()" class="gba-btn bg-gray-200 text-gray-900 text-[10px] px-3 py-2">
+                            LIMPIAR
+                        </button>
+                        <button id="btn-start-battle" onclick="startBattle()" disabled class="gba-btn bg-green-500 text-white text-[10px] sm:text-xs px-4 py-2.5">
+                            ¡A LUCHAR!
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Panel Multijugador Online (Salas por Código) -->
+                <div id="online-lobby-box" class="hidden bg-sky-100 border-3 border-gray-900 rounded-xl p-3 mb-3 flex flex-col gap-2" style="border-width:3px;">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="font-pixel text-[9px] text-sky-900">CÓDIGO DE SALA PARA AMIGOS</span>
+                            <p id="online-status-text" class="text-base font-bold text-gray-800">Crea un código o escribe el de tu amigo. El combate se juega igual que siempre.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="createOnlineRoom()" class="gba-btn bg-sky-500 text-white text-[9px] px-3 py-2">
+                                ➕ CREAR SALA
+                            </button>
+                            <input id="room-code-input" type="text" maxlength="6" placeholder="CÓDIGO" class="bg-white border-2 border-gray-900 rounded px-2.5 py-1.5 font-pixel text-[10px] uppercase w-28 focus:outline-none">
+                            <button type="button" onclick="joinOnlineRoom()" class="gba-btn bg-indigo-500 text-white text-[9px] px-3 py-2">
+                                🔗 UNIRSE
+                            </button>
+                        </div>
+                    </div>
+                    <div id="online-room-info" class="hidden flex flex-wrap items-center justify-between gap-2 bg-white/90 border-2 border-gray-800 rounded-lg px-3 py-1.5 text-base font-bold">
+                        <span>Código de sala: <strong id="active-room-code" class="font-pixel text-[10px] text-indigo-700">------</strong></span>
+                        <span id="online-peer-state" class="text-amber-700">Esperando oponente...</span>
+                        <button type="button" onclick="copyRoomCode()" class="font-pixel text-[8px] bg-yellow-300 text-gray-900 px-2 py-1 rounded border border-gray-900">
+                            📋 COPIAR
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Presets Temáticos y Equipos Guardados -->
+                <div class="bg-white/75 border-2 border-gray-800 rounded-xl p-2.5 mb-3 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-pixel text-[8px] text-gray-700 mr-1">PRESETS:</span>
+                            <button onclick="applyPresetTeam('starters')" class="font-pixel text-[8px] bg-orange-200 hover:bg-orange-300 text-gray-900 px-2 py-1 rounded border border-gray-800">🔥 Iniciales</button>
+                            <button onclick="applyPresetTeam('monofire')" class="font-pixel text-[8px] bg-red-200 hover:bg-red-300 text-gray-900 px-2 py-1 rounded border border-gray-800">Mono Fuego</button>
+                            <button onclick="applyPresetTeam('monowater')" class="font-pixel text-[8px] bg-blue-200 hover:bg-blue-300 text-gray-900 px-2 py-1 rounded border border-gray-800">Mono Agua</button>
+                            <button onclick="applyPresetTeam('dragon')" class="font-pixel text-[8px] bg-indigo-200 hover:bg-indigo-300 text-gray-900 px-2 py-1 rounded border border-gray-800">Dragones</button>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <input id="preset-name-input" type="text" placeholder="Nombre de equipo..." class="bg-white border-2 border-gray-800 rounded px-2 py-0.5 text-base w-36 sm:w-44 focus:outline-none">
+                            <button onclick="saveCustomTeam()" class="font-pixel text-[8px] bg-emerald-400 hover:bg-emerald-500 text-gray-900 px-2.5 py-1 rounded border border-gray-800">💾 GUARDAR</button>
+                        </div>
+                    </div>
+                    <div id="saved-teams-bar" class="flex flex-wrap items-center gap-1.5 text-sm">
+                        <!-- Generado por JS -->
+                    </div>
+                </div>
+
+                <!-- 6 Slots del Equipo -->
+                <div id="team-slots" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    <!-- Generado por JS -->
+                </div>
+            </div>
+
+            <!-- Panel de Filtros y Búsqueda -->
+            <div class="gba-box p-3 sm:p-4 flex flex-col gap-3">
+                <div class="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+                    <div class="relative flex-1 max-w-md">
+                        <input id="search-input" type="text" oninput="renderRoster()" placeholder="Buscar por nombre o #0001-#1025..." class="w-full bg-white border-3 border-gray-800 rounded-lg px-3 py-1.5 text-xl focus:outline-none focus:ring-2 focus:ring-blue-500" style="border-width:3px;">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="roster-count-label" class="text-lg text-gray-700 font-bold">Cargando Pokédex...</span>
+                    </div>
+                </div>
+
+                <!-- Barra de progreso de carga de Pokédex -->
+                <div id="pokedex-loader-box" class="bg-white/90 border-2 border-gray-800 rounded-lg p-2.5 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between text-base font-bold text-gray-800">
+                        <span id="pokedex-status-text">Cargando catálogo completo de Pokémon (Gen 1 - Gen 9)...</span>
+                        <span id="pokedex-progress-pct" class="font-pixel text-[9px] text-blue-700">0%</span>
+                    </div>
+                    <div class="hp-track">
+                        <div id="pokedex-progress-bar" class="hp-fill bg-blue-500" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <!-- Filtro por Generación -->
+                <div id="gen-filters" class="flex flex-wrap gap-1.5">
+                    <!-- Generado por JS -->
+                </div>
+
+                <!-- Filtro por Tipos -->
+                <div id="type-filters" class="flex flex-wrap gap-1.5">
+                    <!-- Generado por JS -->
+                </div>
+
+                <!-- Cuadrícula de Pokémon -->
+                <div id="roster-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 max-h-[56vh] overflow-y-auto pr-1 pb-1">
+                    <!-- Generado por JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VISTA 2: ARENA DE BATALLA GBA ==================== -->
+        <section id="view-battle" class="hidden flex-col gap-0 gba-box overflow-visible p-0">
+
+            <!-- Escenario de Combate -->
+            <div class="battle-arena w-full h-[360px] sm:h-[410px] md:h-[440px] select-none overflow-visible">
+                <!-- Nubes animadas -->
+                <div class="cloud w-24 h-7 top-6" style="animation-duration: 38s; animation-delay: -5s;"></div>
+                <div class="cloud w-32 h-9 top-14" style="animation-duration: 52s; animation-delay: -22s;"></div>
+                <div class="cloud w-20 h-6 top-24" style="animation-duration: 44s; animation-delay: -10s;"></div>
+
+                <!-- HUD ENEMIGO (Arriba Izquierda) -->
+                <div class="absolute top-3 left-3 sm:top-4 sm:left-5 z-20 w-[56%] max-w-[275px]">
+                    <div class="gba-status-box px-3 py-2">
+                        <div class="flex items-center justify-between gap-1.5 mb-1">
+                            <span id="enemy-name" class="font-pixel text-[9px] sm:text-[11px] text-gray-900 truncate">RIVAL</span>
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <span id="enemy-status-badge" class="hidden status-pill"></span>
+                                <span id="enemy-level" class="font-pixel text-[8px] sm:text-[9px] text-gray-700">Nv.50</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="font-pixel text-[8px] text-orange-600 bg-gray-900 px-1 rounded">PS</span>
+                            <div class="hp-track flex-1">
+                                <div id="enemy-hp-bar" class="hp-fill bg-green-500" style="width: 100%;"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div id="enemy-balls" class="flex items-center gap-1"></div>
+                            <span id="enemy-hp-text" class="text-sm sm:text-base font-bold text-gray-800 leading-none">100/100</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SPRITE ENEMIGO (Arriba Derecha) -->
+                <div class="battle-sprite-frame absolute top-[78px] right-[5%] sm:top-[76px] sm:right-[11%] md:right-[15%] z-10">
+                    <div id="enemy-fx-anchor" class="relative flex flex-col items-center">
+                        <img id="enemy-sprite" src="" alt="Enemigo" class="pixelated sprite-idle battle-sprite-img z-10 -mb-2 drop-shadow-[0_6px_4px_rgba(0,0,0,0.28)]">
+                    </div>
+                    <div class="platform-enemy w-32 h-9 sm:w-44 sm:h-11 md:w-52 md:h-12"></div>
+                </div>
+
+                <!-- SPRITE JUGADOR (Abajo Izquierda - Encuadre Completo Garantizado) -->
+                <div class="battle-sprite-frame absolute bottom-[28px] left-[4%] sm:bottom-[34px] sm:left-[8%] md:left-[12%] z-10">
+                    <div id="player-fx-anchor" class="relative flex flex-col items-center">
+                        <img id="player-sprite" src="" alt="Jugador" class="pixelated sprite-idle battle-sprite-img z-10 -mb-2 drop-shadow-[0_6px_4px_rgba(0,0,0,0.3)]">
+                    </div>
+                    <div class="platform-player w-36 h-10 sm:w-48 sm:h-12 md:w-56 md:h-14"></div>
+                </div>
+
+                <!-- HUD JUGADOR (Abajo Derecha) -->
+                <div class="absolute bottom-3 right-3 sm:bottom-4 sm:right-5 z-20 w-[56%] max-w-[285px]">
+                    <div class="gba-status-box px-3 py-2">
+                        <div class="flex items-center justify-between gap-1.5 mb-1">
+                            <span id="player-name" class="font-pixel text-[9px] sm:text-[11px] text-gray-900 truncate">POKÉMON</span>
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <span id="player-status-badge" class="hidden status-pill"></span>
+                                <span id="player-level" class="font-pixel text-[8px] sm:text-[9px] text-gray-700">Nv.50</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 mb-1">
+                            <span class="font-pixel text-[8px] text-orange-600 bg-gray-900 px-1 rounded">PS</span>
+                            <div class="hp-track flex-1">
+                                <div id="player-hp-bar" class="hp-fill bg-green-500" style="width: 100%;"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <div id="player-balls" class="flex items-center gap-1"></div>
+                            <span id="player-hp-text" class="text-sm sm:text-base font-bold text-gray-800 leading-none">100/100</span>
+                        </div>
+                        <div class="exp-track" title="Experiencia para subir de nivel">
+                            <div id="player-exp-bar" class="exp-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controles Superiores Derecha: Rival + Selector de Vista Sprite -->
+                <div class="absolute top-2 right-2 sm:top-3 sm:right-4 z-30 flex flex-col sm:flex-row items-end sm:items-center gap-1.5">
+                    <button id="btn-sprite-view" onclick="togglePlayerSpriteView()" class="bg-white/95 hover:bg-yellow-200 text-gray-900 font-pixel text-[8px] px-2 py-1 rounded border-2 border-gray-900 shadow cursor-pointer" title="Cambiar vista del sprite de tu Pokémon">
+                        VISTA: ESPALDA GBA
+                    </button>
+                    <div id="rival-banner" class="bg-gray-900/80 text-yellow-300 font-pixel text-[8px] sm:text-[9px] px-2 py-1 rounded border border-yellow-400/50">
+                        VS. RIVAL
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Inferior: Cuadro de Texto + Menús GBA -->
+            <div class="bg-[#2c3e50] p-2 sm:p-3 grid grid-cols-1 md:grid-cols-12 gap-2.5">
+
+                <!-- Cuadro de Diálogo / Registro -->
+                <div class="md:col-span-6 gba-box p-3 min-h-[115px] flex flex-col justify-between bg-[#243b55] border-[#f8f8e8]" style="background:#285068; border-color:#e2e8f0; box-shadow: inset 0 0 0 3px #102a43;">
+                    <p id="battle-log" class="text-white text-2xl sm:text-[26px] leading-snug drop-shadow-[1px_1px_0_rgba(0,0,0,0.8)]">
+                        ¿Qué debería hacer tu Pokémon?
+                    </p>
+                    <div id="log-history" class="text-blue-200 text-base truncate opacity-80 mt-1"></div>
+                </div>
+
+                <!-- Menú de Acciones (4 Botones / Movimientos / Mochila) -->
+                <div class="md:col-span-6 gba-box p-2.5 min-h-[115px] flex flex-col justify-center">
+
+                    <!-- Submenú Principal -->
+                    <div id="menu-main" class="grid grid-cols-2 gap-2 h-full">
+                        <button onclick="openMovesMenu()" class="gba-btn bg-red-500 text-white text-[11px] sm:text-xs py-3">
+                            ⚔️ LUCHAR
+                        </button>
+                        <button onclick="openBagMenu()" class="gba-btn bg-amber-400 text-gray-900 text-[11px] sm:text-xs py-3">
+                            🎒 MOCHILA
+                        </button>
+                        <button onclick="openSwitchMenu(false)" class="gba-btn bg-green-500 text-white text-[11px] sm:text-xs py-3">
+                            🔄 POKÉMON
+                        </button>
+                        <button onclick="confirmBackToBuilder()" class="gba-btn bg-blue-500 text-white text-[11px] sm:text-xs py-3">
+                            🏃 HUIR
+                        </button>
+                    </div>
+
+                    <!-- Submenú Movimientos -->
+                    <div id="menu-moves" class="hidden flex-col gap-1.5">
+                        <div id="moves-grid" class="grid grid-cols-2 gap-1.5"></div>
+                        <button onclick="openMainMenu()" class="gba-btn bg-gray-300 text-gray-900 text-[9px] py-1.5 mt-0.5">
+                            ← VOLVER
+                        </button>
+                    </div>
+
+                    <!-- Submenú Mochila -->
+                    <div id="menu-bag" class="hidden flex-col gap-1.5">
+                        <div id="bag-grid" class="grid grid-cols-2 gap-1.5"></div>
+                        <button onclick="openMainMenu()" class="gba-btn bg-gray-300 text-gray-900 text-[9px] py-1.5 mt-0.5">
+                            ← VOLVER
+                        </button>
+                    </div>
+
+                    <!-- Submenú Fin de Combate -->
+                    <div id="menu-gameover" class="hidden flex-col items-center justify-center gap-2 py-2">
+                        <p id="gameover-title" class="font-pixel text-xs sm:text-sm text-center text-gray-900"></p>
+                        <div class="flex flex-wrap gap-2 justify-center">
+                            <button onclick="startBattle()" class="gba-btn bg-green-500 text-white text-[10px] px-4 py-2.5">
+                                🔁 REVANCHA
+                            </button>
+                            <button onclick="backToBuilder()" class="gba-btn bg-blue-500 text-white text-[10px] px-4 py-2.5">
+                                🧩 CAMBIAR EQUIPO
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Modal Selector de Pokémon (Cambio / Revivir) -->
+    <div id="modal-pokemon" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-3">
+        <div class="gba-box w-full max-w-lg p-4 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b-2 border-gray-800 pb-2">
+                <h3 id="modal-pokemon-title" class="font-pixel text-xs text-gray-900">ELIGE UN POKÉMON</h3>
+                <button id="modal-pokemon-close" onclick="closeSwitchMenu()" class="gba-btn bg-red-500 text-white text-[9px] px-2.5 py-1">X</button>
+            </div>
+            <div id="modal-pokemon-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Personalizado (Sin alert/confirm) -->
+    <div id="modal-confirm" class="hidden fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-3">
+        <div class="gba-box w-full max-w-sm p-4 text-center flex flex-col gap-4">
+            <p id="confirm-text" class="text-2xl text-gray-900 font-bold">¿Seguro que quieres volver al Constructor de Equipo?</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="executeConfirmYes()" class="gba-btn bg-red-500 text-white text-[10px] px-4 py-2">SÍ</button>
+                <button onclick="closeConfirmModal()" class="gba-btn bg-gray-200 text-gray-900 text-[10px] px-4 py-2">NO</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+         * 1. SONIDOS DE 8 BITS / GBA (Web Audio API)
+         * ===================================================================== */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function getAudioCtx() {
+            if (!soundEnabled) return null;
+            if (!audioCtx) {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) audioCtx = new Ctx();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('sound-label').textContent = soundEnabled ? 'SONIDO' : 'MUTE';
+            if (soundEnabled) {
+                getAudioCtx();
+                SFX.click();
+            }
+        }
+
+        function playTone(freq, duration, type = 'square', volume = 0.08, delay = 0, slideTo = null) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            try {
+                const start = ctx.currentTime + delay;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, start);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), start + duration);
+                }
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.linearRampToValueAtTime(volume, start + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0008, start + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(start);
+                osc.stop(start + duration + 0.02);
+            } catch (_) {}
+        }
+
+        const SFX = {
+            click: () => playTone(680, 0.06, 'square', 0.06),
+            select: () => {
+                playTone(520, 0.07, 'square', 0.07, 0);
+                playTone(780, 0.09, 'square', 0.07, 0.06);
+            },
+            hit: () => playTone(190, 0.14, 'sawtooth', 0.11, 0, 75),
+            superHit: () => {
+                playTone(260, 0.1, 'sawtooth', 0.12, 0, 120);
+                playTone(540, 0.14, 'square', 0.09, 0.07, 880);
+            },
+            notVery: () => playTone(150, 0.18, 'triangle', 0.09, 0, 105),
+            status: () => {
+                playTone(440, 0.08, 'triangle', 0.08, 0);
+                playTone(620, 0.12, 'sine', 0.08, 0.08);
+            },
+            levelUp: () => {
+                const fanfare = [
+                    [523.25, 0.09, 0],
+                    [587.33, 0.09, 0.09],
+                    [659.25, 0.09, 0.18],
+                    [783.99, 0.25, 0.27]
+                ];
+                fanfare.forEach(([f, d, t]) => playTone(f, d, 'square', 0.08, t));
+            },
+            heal: () => {
+                playTone(523.25, 0.1, 'square', 0.07, 0);
+                playTone(659.25, 0.1, 'square', 0.07, 0.1);
+                playTone(783.99, 0.1, 'square', 0.07, 0.2);
+                playTone(1046.5, 0.22, 'square', 0.08, 0.3);
+            },
+            faint: () => {
+                playTone(392, 0.14, 'sawtooth', 0.09, 0, 290);
+                playTone(260, 0.16, 'sawtooth', 0.09, 0.14, 170);
+                playTone(160, 0.28, 'sawtooth', 0.09, 0.3, 85);
+            },
+            victory: () => {
+                const notes = [
+                    [523.25, 0.11, 0],
+                    [523.25, 0.11, 0.12],
+                    [523.25, 0.11, 0.24],
+                    [659.25, 0.28, 0.36],
+                    [587.33, 0.12, 0.66],
+                    [659.25, 0.42, 0.80]
+                ];
+                notes.forEach(([f, d, t]) => playTone(f, d, 'square', 0.08, t));
+            }
+        };
+
+        /* Música GBA opcional (loop de sintetizador) */
+        let bgmEnabled = false;
+        let bgmInterval = null;
+        let bgmStep = 0;
+        const BGM_MELODY = [
+            330, 330, 392, 440, 392, 330, 293.66, 330,
+            392, 440, 523.25, 493.88, 440, 392, 330, 293.66
+        ];
+
+        function toggleBgm() {
+            bgmEnabled = !bgmEnabled;
+            document.getElementById('bgm-label').textContent = bgmEnabled ? 'BGM ON' : 'BGM OFF';
+            if (bgmEnabled) {
+                getAudioCtx();
+                SFX.click();
+                if (bgmInterval) clearInterval(bgmInterval);
+                bgmInterval = setInterval(() => {
+                    if (!bgmEnabled || !soundEnabled) return;
+                    const note = BGM_MELODY[bgmStep % BGM_MELODY.length];
+                    playTone(note, 0.14, 'triangle', 0.035, 0);
+                    if (bgmStep % 2 === 0) {
+                        playTone(note * 0.5, 0.16, 'sine', 0.03, 0);
+                    }
+                    bgmStep++;
+                }, 230);
+            } else {
+                if (bgmInterval) {
+                    clearInterval(bgmInterval);
+                    bgmInterval = null;
+                }
+            }
+        }
+
+        /* =====================================================================
+         * 2. TABLA DE TIPOS Y EFECTIVIDAD (18 TIPOS)
+         * ===================================================================== */
+        const ALL_TYPES = [
+            'Normal', 'Fuego', 'Agua', 'Planta', 'Eléctrico', 'Hielo',
+            'Lucha', 'Veneno', 'Tierra', 'Volador', 'Psíquico', 'Bicho',
+            'Roca', 'Fantasma', 'Dragón', 'Siniestro', 'Acero', 'Hada'
+        ];
+
+        const TYPE_COLORS = {
+            Normal: '#A8A77A', Fuego: '#EE8130', Agua: '#6390F0', Planta: '#7AC74C',
+            Eléctrico: '#F7D02C', Hielo: '#96D9D6', Lucha: '#C22E28', Veneno: '#A33EA1',
+            Tierra: '#E2BF65', Volador: '#A98FF3', Psíquico: '#F95587', Bicho: '#A6B91A',
+            Roca: '#B6A136', Fantasma: '#735797', Dragón: '#6F35FC', Siniestro: '#705746',
+            Acero: '#B7B7CE', Hada: '#D685AD'
+        };
+
+        const TYPE_CHART = {
+            Normal: { Roca: 0.5, Fantasma: 0, Acero: 0.5 },
+            Fuego: { Fuego: 0.5, Agua: 0.5, Planta: 2, Hielo: 2, Bicho: 2, Roca: 0.5, Dragón: 0.5, Acero: 2 },
+            Agua: { Fuego: 2, Agua: 0.5, Planta: 0.5, Tierra: 2, Roca: 2, Dragón: 0.5 },
+            Planta: { Fuego: 0.5, Agua: 2, Planta: 0.5, Veneno: 0.5, Tierra: 2, Volador: 0.5, Bicho: 0.5, Roca: 2, Dragón: 0.5, Acero: 0.5 },
+            Eléctrico: { Agua: 2, Planta: 0.5, Eléctrico: 0.5, Tierra: 0, Volador: 2, Dragón: 0.5 },
+            Hielo: { Fuego: 0.5, Agua: 0.5, Planta: 2, Hielo: 0.5, Tierra: 2, Volador: 2, Dragón: 2, Acero: 0.5 },
+            Lucha: { Normal: 2, Hielo: 2, Veneno: 0.5, Volador: 0.5, Psíquico: 0.5, Bicho: 0.5, Roca: 2, Fantasma: 0, Siniestro: 2, Acero: 2, Hada: 0.5 },
+            Veneno: { Planta: 2, Veneno: 0.5, Tierra: 0.5, Roca: 0.5, Fantasma: 0.5, Acero: 0, Hada: 2 },
+            Tierra: { Fuego: 2, Planta: 0.5, Eléctrico: 2, Veneno: 2, Volador: 0, Bicho: 0.5, Roca: 2, Acero: 2 },
+            Volador: { Planta: 2, Eléctrico: 0.5, Lucha: 2, Bicho: 2, Roca: 0.5, Acero: 0.5 },
+            Psíquico: { Lucha: 2, Veneno: 2, Psíquico: 0.5, Siniestro: 0, Acero: 0.5 },
+            Bicho: { Fuego: 0.5, Planta: 2, Lucha: 0.5, Veneno: 0.5, Volador: 0.5, Psíquico: 2, Fantasma: 0.5, Siniestro: 2, Acero: 0.5, Hada: 0.5 },
+            Roca: { Fuego: 2, Hielo: 2, Lucha: 0.5, Tierra: 0.5, Volador: 2, Bicho: 2, Acero: 0.5 },
+            Fantasma: { Normal: 0, Psíquico: 2, Fantasma: 2, Siniestro: 0.5 },
+            Dragón: { Dragón: 2, Acero: 0.5, Hada: 0 },
+            Siniestro: { Lucha: 0.5, Psíquico: 2, Fantasma: 2, Siniestro: 0.5, Hada: 0.5 },
+            Acero: { Fuego: 0.5, Agua: 0.5, Eléctrico: 0.5, Hielo: 2, Roca: 2, Acero: 0.5, Hada: 2 },
+            Hada: { Fuego: 0.5, Lucha: 2, Veneno: 0.5, Dragón: 2, Siniestro: 2, Acero: 0.5 }
+        };
+
+        function getEffectiveness(moveType, defenderTypes) {
+            let mult = 1;
+            const row = TYPE_CHART[moveType] || {};
+            defenderTypes.forEach(defType => {
+                if (row[defType] !== undefined) {
+                    mult *= row[defType];
+                }
+            });
+            return mult;
+        }
+
+        /* =====================================================================
+         * 3. CATÁLOGO COMPLETO DE POKÉMON (1.ª A 9.ª GENERACIÓN - #1 A #1025)
+         * ===================================================================== */
+        const MAX_POKEDEX_ID = 1025;
+
+        const GENERATIONS = [
+            { id: 'Todas', label: 'Todas (1-1025)', min: 1, max: 1025 },
+            { id: '1', label: 'Gen 1 · Kanto', min: 1, max: 151 },
+            { id: '2', label: 'Gen 2 · Johto', min: 152, max: 251 },
+            { id: '3', label: 'Gen 3 · Hoenn', min: 252, max: 386 },
+            { id: '4', label: 'Gen 4 · Sinnoh', min: 387, max: 493 },
+            { id: '5', label: 'Gen 5 · Teselia', min: 494, max: 649 },
+            { id: '6', label: 'Gen 6 · Kalos', min: 650, max: 721 },
+            { id: '7', label: 'Gen 7 · Alola', min: 722, max: 809 },
+            { id: '8', label: 'Gen 8 · Galar', min: 810, max: 905 },
+            { id: '9', label: 'Gen 9 · Paldea', min: 906, max: 1025 }
+        ];
+
+        const TYPE_EN_TO_ES = {
+            normal: 'Normal',
+            fire: 'Fuego',
+            water: 'Agua',
+            grass: 'Planta',
+            electric: 'Eléctrico',
+            ice: 'Hielo',
+            fighting: 'Lucha',
+            poison: 'Veneno',
+            ground: 'Tierra',
+            flying: 'Volador',
+            psychic: 'Psíquico',
+            bug: 'Bicho',
+            rock: 'Roca',
+            ghost: 'Fantasma',
+            dragon: 'Dragón',
+            dark: 'Siniestro',
+            steel: 'Acero',
+            fairy: 'Hada'
+        };
+
+        const m = (name, type, power, acc = 100, pp = 15, extra = null) => ({
+            name, type, power, acc, pp, maxPp: pp, extra
+        });
+
+        const STATUS_MOVES = [
+            m('Onda Trueno', 'Eléctrico', 0, 95, 20, { kind: 'status', status: 'PAR' }),
+            m('Fuego Fatuo', 'Fuego', 0, 90, 15, { kind: 'status', status: 'QUE' }),
+            m('Tóxico', 'Veneno', 0, 95, 15, { kind: 'status', status: 'ENV' }),
+            m('Espora', 'Planta', 0, 90, 15, { kind: 'status', status: 'DOR' }),
+            m('Danza Espada', 'Normal', 0, 100, 20, { kind: 'buff', stat: 'atk', stages: 1 }),
+            m('Rizo Defensa', 'Acero', 0, 100, 20, { kind: 'buff', stat: 'def', stages: 1 })
+        ];
+
+        const TYPE_SIGNATURE_MOVES = {
+            Normal: [m('Golpe Cuerpo', 'Normal', 85, 100, 15), m('Veloc. Extrema', 'Normal', 80, 100, 15), m('Hiperrayo', 'Normal', 110, 90, 5)],
+            Fuego: [m('Lanzallamas', 'Fuego', 95, 100, 15), m('Envite Ígneo', 'Fuego', 110, 95, 10), m('Llamarada', 'Fuego', 110, 85, 5)],
+            Agua: [m('Surf', 'Agua', 90, 100, 15), m('Cascada', 'Agua', 85, 100, 15), m('Hidrobomba', 'Agua', 110, 85, 5)],
+            Planta: [m('Hoja Aguda', 'Planta', 90, 100, 15), m('Rayo Solar', 'Planta', 100, 95, 10), m('Energibola', 'Planta', 90, 100, 10)],
+            Eléctrico: [m('Rayo', 'Eléctrico', 90, 100, 15), m('Placaje Eléc.', 'Eléctrico', 110, 85, 5), m('Trueno', 'Eléctrico', 110, 80, 5)],
+            Hielo: [m('Rayo Hielo', 'Hielo', 90, 100, 10), m('Ventisca', 'Hielo', 110, 80, 5), m('Colmillo Hielo', 'Hielo', 75, 95, 15)],
+            Lucha: [m('A Bocajarro', 'Lucha', 110, 95, 5), m('Esfera Aural', 'Lucha', 90, 100, 15), m('Puño Dinámico', 'Lucha', 100, 85, 10)],
+            Veneno: [m('Bomba Lodo', 'Veneno', 90, 100, 10), m('Puya Nociva', 'Veneno', 80, 100, 15), m('Lanza Mugre', 'Veneno', 105, 85, 5)],
+            Tierra: [m('Terremoto', 'Tierra', 100, 100, 10), m('Tierra Viva', 'Tierra', 90, 100, 10), m('Excavar', 'Tierra', 80, 100, 15)],
+            Volador: [m('Tajo Aéreo', 'Volador', 75, 95, 15), m('Pájaro Osado', 'Volador', 110, 95, 5), m('Vendaval', 'Volador', 100, 85, 10)],
+            Psíquico: [m('Psíquico', 'Psíquico', 95, 100, 10), m('Psicocarga', 'Psíquico', 85, 100, 15), m('Cabezazo Zen', 'Psíquico', 80, 95, 15)],
+            Bicho: [m('Tijera X', 'Bicho', 85, 100, 15), m('Megacuerno', 'Bicho', 110, 85, 10), m('Zumbido', 'Bicho', 90, 100, 10)],
+            Roca: [m('Roca Afilada', 'Roca', 100, 85, 10), m('Avalancha', 'Roca', 75, 95, 15), m('Joya de Luz', 'Roca', 85, 100, 10)],
+            Fantasma: [m('Bola Sombra', 'Fantasma', 85, 100, 15), m('Garra Umbría', 'Fantasma', 80, 100, 15), m('Infortunio', 'Fantasma', 75, 100, 15)],
+            Dragón: [m('Garra Dragón', 'Dragón', 85, 100, 15), m('Enfado', 'Dragón', 110, 95, 10), m('Pulso Dragón', 'Dragón', 85, 100, 10)],
+            Siniestro: [m('Triturar', 'Siniestro', 85, 100, 15), m('Pulso Umbrío', 'Siniestro', 85, 100, 15), m('Tajo Umbrío', 'Siniestro', 75, 100, 15)],
+            Acero: [m('Cabeza de Hierro', 'Acero', 85, 100, 15), m('Foco Resplandor', 'Acero', 85, 100, 10), m('Puño Meteoro', 'Acero', 95, 95, 10)],
+            Hada: [m('Fuerza Lunar', 'Hada', 95, 100, 10), m('Brillo Mágico', 'Hada', 85, 100, 10), m('Carantoña', 'Hada', 90, 95, 10)]
+        };
+
+        const COVERAGE_MOVES = [
+            m('Terremoto', 'Tierra', 95, 100, 10),
+            m('Rayo Hielo', 'Hielo', 90, 100, 10),
+            m('Rayo', 'Eléctrico', 85, 100, 15),
+            m('Bola Sombra', 'Fantasma', 80, 100, 15),
+            m('Triturar', 'Siniestro', 80, 100, 15),
+            m('Avalancha', 'Roca', 75, 95, 15)
+        ];
+
+        function formatPokemonName(rawName) {
+            return rawName
+                .split('-')
+                .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+                .join(' ');
+        }
+
+        function getGenerationById(id) {
+            const gen = GENERATIONS.find(g => g.id !== 'Todas' && id >= g.min && id <= g.max);
+            return gen ? Number(gen.id) : 9;
+        }
+
+        function buildMovesetForPokemon(id, types, atkStat) {
+            const list = [];
+            const primary = types[0] || 'Normal';
+            const secondary = types[1] || null;
+
+            const pPool = TYPE_SIGNATURE_MOVES[primary] || TYPE_SIGNATURE_MOVES.Normal;
+            list.push({ ...pPool[0] });
+            list.push({ ...pPool[id % pPool.length] });
+
+            if (secondary && secondary !== primary) {
+                const sPool = TYPE_SIGNATURE_MOVES[secondary] || TYPE_SIGNATURE_MOVES.Normal;
+                list.push({ ...sPool[0] });
+            } else {
+                list.push({ ...COVERAGE_MOVES[id % COVERAGE_MOVES.length] });
+            }
+
+            const covMove = COVERAGE_MOVES[(id * 3 + Math.round(atkStat)) % COVERAGE_MOVES.length];
+            const statusMove = STATUS_MOVES[id % STATUS_MOVES.length];
+            list.push({ ...covMove });
+            list[3] = { ...statusMove };
+
+            // Evita duplicados exactos de nombre
+            const seen = new Set();
+            return list.map((mv, idx) => {
+                if (seen.has(mv.name)) {
+                    const alt = COVERAGE_MOVES[(idx + id) % COVERAGE_MOVES.length];
+                    seen.add(alt.name);
+                    return { ...alt };
+                }
+                seen.add(mv.name);
+                return mv;
+            });
+        }
+
+        function normalizePokemonData(apiData) {
+            const id = apiData.id;
+            const types = (apiData.types || [])
+                .sort((a, b) => a.slot - b.slot)
+                .map(t => TYPE_EN_TO_ES[t.type.name] || 'Normal');
+
+            const statsMap = {};
+            (apiData.stats || []).forEach(s => {
+                statsMap[s.stat.name] = s.base_stat;
+            });
+
+            const baseHp = statsMap.hp || 70;
+            const baseAtk = Math.max(statsMap.attack || 75, statsMap['special-attack'] || 75);
+            const baseSpe = statsMap.speed || 70;
+
+            const hp = Math.round(baseHp * 1.45 + 75);
+            const atk = Math.round(baseAtk * 1.05 + 22);
+            const spe = Math.max(25, Math.min(150, Math.round(baseSpe * 1.05)));
+
+            return {
+                id,
+                gen: getGenerationById(id),
+                name: formatPokemonName(apiData.name),
+                types: types.length ? types : ['Normal'],
+                hp,
+                atk,
+                spe,
+                moves: buildMovesetForPokemon(id, types, atk)
+            };
+        }
+
+        // Semilla inicial rápida para poder jugar de inmediato mientras termina de cargar el resto
+        let POKEMON_ROSTER = [
+            normalizePokemonData({ id: 1, name: 'bulbasaur', types: [{ slot: 1, type: { name: 'grass' } }, { slot: 2, type: { name: 'poison' } }], stats: [{ stat: { name: 'hp' }, base_stat: 45 }, { stat: { name: 'attack' }, base_stat: 49 }, { stat: { name: 'special-attack' }, base_stat: 65 }, { stat: { name: 'speed' }, base_stat: 45 }] }),
+            normalizePokemonData({ id: 4, name: 'charmander', types: [{ slot: 1, type: { name: 'fire' } }], stats: [{ stat: { name: 'hp' }, base_stat: 39 }, { stat: { name: 'attack' }, base_stat: 52 }, { stat: { name: 'special-attack' }, base_stat: 60 }, { stat: { name: 'speed' }, base_stat: 65 }] }),
+            normalizePokemonData({ id: 7, name: 'squirtle', types: [{ slot: 1, type: { name: 'water' } }], stats: [{ stat: { name: 'hp' }, base_stat: 44 }, { stat: { name: 'attack' }, base_stat: 48 }, { stat: { name: 'special-attack' }, base_stat: 50 }, { stat: { name: 'speed' }, base_stat: 43 }] }),
+            normalizePokemonData({ id: 25, name: 'pikachu', types: [{ slot: 1, type: { name: 'electric' } }], stats: [{ stat: { name: 'hp' }, base_stat: 35 }, { stat: { name: 'attack' }, base_stat: 55 }, { stat: { name: 'special-attack' }, base_stat: 50 }, { stat: { name: 'speed' }, base_stat: 90 }] })
+        ];
+
+        async function loadAllPokemonFromApi() {
+            const loaderBox = document.getElementById('pokedex-loader-box');
+            const statusText = document.getElementById('pokedex-status-text');
+            const pctText = document.getElementById('pokedex-progress-pct');
+            const barEl = document.getElementById('pokedex-progress-bar');
+
+            try {
+                const listRes = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${MAX_POKEDEX_ID}&offset=0`);
+                if (!listRes.ok) throw new Error('Error al consultar lista de PokéAPI');
+                const listData = await listRes.json();
+                const entries = listData.results || [];
+
+                const loadedMap = new Map();
+                let completed = 0;
+                const batchSize = 40;
+
+                for (let i = 0; i < entries.length; i += batchSize) {
+                    const batch = entries.slice(i, i + batchSize);
+                    await Promise.all(batch.map(async (entry, idx) => {
+                        const dexId = i + idx + 1;
+                        try {
+                            const res = await fetch(entry.url);
+                            if (!res.ok) throw new Error('Error ficha');
+                            const data = await res.json();
+                            const norm = normalizePokemonData({ ...data, id: data.id || dexId });
+                            loadedMap.set(norm.id, norm);
+                        } catch (_) {
+                            // Respaldo mínimo si falla algún Pokémon individual
+                            const gen = getGenerationById(dexId);
+                            loadedMap.set(dexId, {
+                                id: dexId,
+                                gen,
+                                name: formatPokemonName(entry.name || `pokemon-${dexId}`),
+                                types: ['Normal'],
+                                hp: 160,
+                                atk: 90,
+                                spe: 75,
+                                moves: buildMovesetForPokemon(dexId, ['Normal'], 90)
+                            });
+                        } finally {
+                            completed++;
+                        }
+                    }));
+
+                    const pct = Math.min(100, Math.round((completed / entries.length) * 100));
+                    pctText.textContent = `${pct}%`;
+                    barEl.style.width = `${pct}%`;
+                    statusText.textContent = `Cargando Pokédex: ${completed}/${entries.length} Pokémon (Gen 1 - Gen 9)...`;
+
+                    POKEMON_ROSTER = Array.from(loadedMap.values()).sort((a, b) => a.id - b.id);
+                    renderRoster();
+                    renderTeamSlots();
+                }
+
+                statusText.textContent = `¡Pokédex completa cargada! (${POKEMON_ROSTER.length} Pokémon de 1.ª a 9.ª Generación)`;
+                pctText.textContent = '100%';
+                barEl.style.width = '100%';
+                barEl.style.backgroundColor = '#22c55e';
+                setTimeout(() => {
+                    loaderBox.classList.add('hidden');
+                }, 1400);
+            } catch (err) {
+                // Respaldo si no hay conexión a PokéAPI
+                const fallbackAll = [];
+                for (let id = 1; id <= MAX_POKEDEX_ID; id++) {
+                    const existing = POKEMON_ROSTER.find(p => p.id === id);
+                    if (existing) {
+                        fallbackAll.push(existing);
+                    } else {
+                        fallbackAll.push({
+                            id,
+                            gen: getGenerationById(id),
+                            name: `Pokémon #${id}`,
+                            types: ['Normal'],
+                            hp: 165,
+                            atk: 92,
+                            spe: 75,
+                            moves: buildMovesetForPokemon(id, ['Normal'], 92)
+                        });
+                    }
+                }
+                POKEMON_ROSTER = fallbackAll;
+                statusText.textContent = `Modo sin conexión: catálogo base #0001-#${MAX_POKEDEX_ID} listo.`;
+                pctText.textContent = '100%';
+                barEl.style.width = '100%';
+                renderRoster();
+                renderTeamSlots();
+            }
+        }
+
+        const RIVAL_PRESETS = {
+            azul: { label: 'Rival Azul', ids: [6, 9, 3, 65, 143, 130] },
+            maximo: { label: 'Campeón Máximo', ids: [376, 306, 254, 257, 260, 373] },
+            cintia: { label: 'Campeona Cintia', ids: [445, 448, 468, 282, 130, 94] },
+            legendario: { label: 'Liga Legendaria', ids: [150, 249, 250, 384, 248, 149] }
+        };
+
+        /* URLs de sprites con cascada: GBA (Gen 3) -> Showdown/Animados/Frontales -> Official Artwork */
+        function getSpriteCandidates(id, back = false) {
+            const gbaBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/firered-leafgreen/back/${id}.png`;
+            const emeraldBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/emerald/back/${id}.png`;
+            const defaultBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
+            const showdownBack = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/back/${id}.gif`;
+
+            const gbaFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/firered-leafgreen/${id}.png`;
+            const emeraldFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/emerald/${id}.png`;
+            const defaultFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+            const showdownFront = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/${id}.gif`;
+            const artwork = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+
+            if (back) {
+                return [gbaBack, emeraldBack, defaultBack, showdownBack, defaultFront, artwork];
+            }
+            return [gbaFront, emeraldFront, defaultFront, showdownFront, artwork];
+        }
+
+        function applySpriteUrl(img, id, back = false) {
+            const candidates = getSpriteCandidates(id, back);
+            img.dataset.candidates = JSON.stringify(candidates);
+            img.dataset.candidateIdx = '0';
+            img.src = candidates[0];
+        }
+
+        function handleSpriteError(img, id, back = false) {
+            let candidates = [];
+            try {
+                candidates = JSON.parse(img.dataset.candidates || '[]');
+            } catch (_) {}
+            if (!candidates.length) {
+                candidates = getSpriteCandidates(id, back);
+            }
+            const nextIdx = (Number(img.dataset.candidateIdx || '0')) + 1;
+            if (nextIdx < candidates.length) {
+                img.dataset.candidateIdx = String(nextIdx);
+                img.src = candidates[nextIdx];
+            }
+        }
+
+        /* =====================================================================
+         * 4. ESTADO GLOBAL DEL JUEGO
+         * ===================================================================== */
+        let selectedTeamIds = [];
+        let activeTypeFilter = 'Todos';
+        let activeGenFilter = 'Todas';
+        let playerSpriteMode = 'back'; // 'back' (Espalda GBA) | 'front' (Frontal)
+        let battleSpeedMultiplier = 1; // 1 o 2
+        const SAVED_TEAMS_KEY = 'pokemon_gba_saved_teams_v1';
+
+        const TEAM_PRESETS = {
+            starters: { label: '🔥 Iniciales Clásicos', ids: [1, 4, 7, 152, 155, 158] },
+            monofire: { label: 'Mono Fuego', ids: [6, 59, 257, 392, 498, 655] },
+            monowater: { label: 'Mono Agua', ids: [9, 130, 260, 395, 658, 912] },
+            dragon: { label: 'Dragones de Élite', ids: [149, 230, 330, 373, 445, 706] }
+        };
+
+        function toggleBattleSpeed() {
+            SFX.click();
+            battleSpeedMultiplier = battleSpeedMultiplier === 1 ? 2 : 1;
+            document.getElementById('btn-speed').textContent = `⚡ ${battleSpeedMultiplier}X`;
+        }
+
+        function getSavedTeams() {
+            try {
+                const raw = localStorage.getItem(SAVED_TEAMS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function saveCustomTeam() {
+            if (selectedTeamIds.length === 0) {
+                SFX.notVery();
+                return;
+            }
+            const input = document.getElementById('preset-name-input');
+            const customName = (input.value || '').trim() || `Equipo ${getSavedTeams().length + 1}`;
+            const teams = getSavedTeams();
+            teams.unshift({ name: customName, ids: [...selectedTeamIds] });
+            try {
+                localStorage.setItem(SAVED_TEAMS_KEY, JSON.stringify(teams.slice(0, 8)));
+            } catch (_) {}
+            input.value = '';
+            SFX.select();
+            renderSavedTeamsBar();
+        }
+
+        function loadSavedTeam(ids) {
+            SFX.select();
+            selectedTeamIds = ids.slice(0, 6);
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        function deleteSavedTeam(index) {
+            SFX.click();
+            const teams = getSavedTeams();
+            teams.splice(index, 1);
+            try {
+                localStorage.setItem(SAVED_TEAMS_KEY, JSON.stringify(teams));
+            } catch (_) {}
+            renderSavedTeamsBar();
+        }
+
+        function applyPresetTeam(presetKey) {
+            const preset = TEAM_PRESETS[presetKey];
+            if (!preset) return;
+            SFX.select();
+            selectedTeamIds = preset.ids.slice(0, 6);
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        function renderSavedTeamsBar() {
+            const bar = document.getElementById('saved-teams-bar');
+            const teams = getSavedTeams();
+            if (!teams.length) {
+                bar.innerHTML = `<span class="text-gray-600">Sin equipos guardados aún. Usa "GUARDAR" para conservar tu equipo favorito.</span>`;
+                return;
+            }
+            bar.innerHTML = `<span class="font-pixel text-[8px] text-gray-700 mr-1">GUARDADOS:</span>` + teams.map((t, idx) => `
+                <div class="inline-flex items-center bg-white border border-gray-800 rounded overflow-hidden">
+                    <button onclick='loadSavedTeam(${JSON.stringify(t.ids)})' class="px-2 py-0.5 text-sm font-bold text-gray-900 hover:bg-blue-100">
+                        ${t.name} (${t.ids.length})
+                    </button>
+                    <button onclick="deleteSavedTeam(${idx})" class="px-1.5 py-0.5 text-xs text-red-600 hover:bg-red-100 border-l border-gray-300" title="Borrar">×</button>
+                </div>
+            `).join('');
+        }
+
+        let playerTeam = [];
+        let enemyTeam = [];
+        let playerIdx = 0;
+        let enemyIdx = 0;
+        let battleBusy = false;
+        let battleOver = false;
+        let isForcedSwitch = false;
+        let isReviveMode = false;
+        let bagItems = {};
+        let confirmCallback = null;
+
+        /* Estado Multijugador Online */
+        let isOnlineMode = false;
+        let onlineRole = null; // 'host' | 'guest'
+        let onlineRoomCode = '';
+        let onlinePeerReady = false;
+        let onlineChannel = null;
+        let onlineSyncTimer = null;
+        let onlinePendingTurnPromise = null;
+        let onlineRemoteMovePayload = null;
+        let onlineRemoteSwitchPayload = null;
+
+        function onBattleModeChange() {
+            SFX.click();
+            const mode = document.getElementById('mode-select').value;
+            isOnlineMode = mode === 'online';
+            document.getElementById('cpu-rival-box').classList.toggle('hidden', isOnlineMode);
+            document.getElementById('online-lobby-box').classList.toggle('hidden', !isOnlineMode);
+            const btnStart = document.getElementById('btn-start-battle');
+            btnStart.textContent = '¡A LUCHAR!';
+        }
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return code;
+        }
+
+        function connectOnlineChannel(code, role) {
+            cleanupOnlineConnection(false);
+            onlineRoomCode = code.toUpperCase();
+            onlineRole = role;
+            onlinePeerReady = false;
+
+            document.getElementById('online-room-info').classList.remove('hidden');
+            document.getElementById('active-room-code').textContent = onlineRoomCode;
+            document.getElementById('online-peer-state').textContent = 'Esperando a tu amigo...';
+            document.getElementById('btn-start-battle').textContent = '¡A LUCHAR!';
+
+            try {
+                if ('BroadcastChannel' in window) {
+                    onlineChannel = new BroadcastChannel(`pkmn_gba_room_${onlineRoomCode}`);
+                    onlineChannel.onmessage = (ev) => handleOnlinePacket(ev.data);
+                }
+            } catch (_) {}
+
+            broadcastOnlinePacket({ type: 'hello', role, ts: Date.now() });
+            pollOnlineRelay(onlineRoomCode);
+
+            onlineSyncTimer = setInterval(() => {
+                if (!onlineRoomCode) return;
+                if (!onlinePeerReady) {
+                    broadcastOnlinePacket({ type: 'hello', role: onlineRole, ts: Date.now() });
+                }
+                pollOnlineRelay(onlineRoomCode);
+            }, 1200);
+        }
+
+        function cleanupOnlineConnection(resetUi = true) {
+            if (onlineSyncTimer) {
+                clearInterval(onlineSyncTimer);
+                onlineSyncTimer = null;
+            }
+            if (onlineChannel) {
+                try { onlineChannel.close(); } catch (_) {}
+                onlineChannel = null;
+            }
+            if (onlinePendingTurnPromise) {
+                const resolve = onlinePendingTurnPromise;
+                onlinePendingTurnPromise = null;
+                resolve({ forfeit: true });
+            }
+            if (resetUi) {
+                onlineRoomCode = '';
+                onlineRole = null;
+                onlinePeerReady = false;
+                onlineRemoteMovePayload = null;
+                onlineRemoteSwitchPayload = null;
+            }
+        }
+
+        const seenOnlinePacketIds = new Set();
+
+        function broadcastOnlinePacket(packet) {
+            if (!onlineRoomCode) return;
+            const envelope = {
+                ...packet,
+                pktId: `${onlineRole || 'x'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                from: onlineRole,
+                room: onlineRoomCode
+            };
+            seenOnlinePacketIds.add(envelope.pktId);
+
+            try {
+                if (onlineChannel) onlineChannel.postMessage(envelope);
+            } catch (_) {}
+
+            try {
+                const key = `pkmn_gba_relay_${onlineRoomCode}`;
+                const list = JSON.parse(localStorage.getItem(key) || '[]');
+                list.push(envelope);
+                localStorage.setItem(key, JSON.stringify(list.slice(-40)));
+            } catch (_) {}
+
+            // Reenvío ligero por red (ntfy.sh) para conectar amigos en distintos dispositivos
+            try {
+                fetch(`https://ntfy.sh/pkmn_gba_${encodeURIComponent(onlineRoomCode)}`, {
+                    method: 'POST',
+                    body: JSON.stringify(envelope)
+                }).catch(() => {});
+            } catch (_) {}
+        }
+
+        function pollOnlineRelay(code) {
+            try {
+                const key = `pkmn_gba_relay_${code}`;
+                const list = JSON.parse(localStorage.getItem(key) || '[]');
+                list.forEach(pkt => {
+                    if (!pkt || !pkt.pktId || seenOnlinePacketIds.has(pkt.pktId)) return;
+                    if (pkt.from === onlineRole) return;
+                    seenOnlinePacketIds.add(pkt.pktId);
+                    handleOnlinePacket(pkt);
+                });
+            } catch (_) {}
+
+            try {
+                fetch(`https://ntfy.sh/pkmn_gba_${encodeURIComponent(code)}/json?poll=1&since=5m`)
+                    .then(res => res.ok ? res.text() : '')
+                    .then(raw => {
+                        if (!raw) return;
+                        raw.split('\n').forEach(line => {
+                            if (!line.trim()) return;
+                            try {
+                                const msg = JSON.parse(line);
+                                if (msg.event !== 'message' || !msg.message) return;
+                                const pkt = JSON.parse(msg.message);
+                                if (!pkt || !pkt.pktId || seenOnlinePacketIds.has(pkt.pktId)) return;
+                                if (pkt.from === onlineRole) return;
+                                seenOnlinePacketIds.add(pkt.pktId);
+                                handleOnlinePacket(pkt);
+                            } catch (_) {}
+                        });
+                    })
+                    .catch(() => {});
+            } catch (_) {}
+        }
+
+        function handleOnlinePacket(pkt) {
+            if (!pkt || pkt.from === onlineRole) return;
+
+            if (pkt.type === 'hello') {
+                onlinePeerReady = true;
+                document.getElementById('online-peer-state').textContent = '✅ ¡Oponente conectado!';
+                document.getElementById('online-peer-state').className = 'text-emerald-700';
+                if (selectedTeamIds.length > 0) {
+                    broadcastOnlinePacket({ type: 'team_ready', teamIds: selectedTeamIds });
+                }
+            } else if (pkt.type === 'team_ready' && Array.isArray(pkt.teamIds) && pkt.teamIds.length > 0) {
+                onlinePeerReady = true;
+                document.getElementById('online-peer-state').textContent = '✅ Rival listo con su equipo';
+                document.getElementById('online-peer-state').className = 'text-emerald-700';
+                if (!document.getElementById('view-battle').classList.contains('hidden')) {
+                    enemyTeam = pkt.teamIds.slice(0, 6).map(id => createBattleInstance(id));
+                    enemyIdx = 0;
+                    const eSprite = document.getElementById('enemy-sprite');
+                    eSprite.dataset.id = '';
+                    updateBattleUI(true);
+                }
+            } else if (pkt.type === 'turn_action') {
+                onlineRemoteMovePayload = pkt.action || null;
+                if (onlinePendingTurnPromise) {
+                    const res = onlinePendingTurnPromise;
+                    onlinePendingTurnPromise = null;
+                    res(onlineRemoteMovePayload);
+                    onlineRemoteMovePayload = null;
+                }
+            } else if (pkt.type === 'switch_mon') {
+                onlineRemoteSwitchPayload = pkt;
+                if (typeof pkt.nextEnemyIdx === 'number' && enemyTeam[pkt.nextEnemyIdx]) {
+                    enemyIdx = pkt.nextEnemyIdx;
+                    const eSprite = document.getElementById('enemy-sprite');
+                    eSprite.dataset.id = '';
+                    updateBattleUI(true);
+                    setLog(`¡El rival cambió a ${enemyTeam[enemyIdx].name}!`);
+                }
+            } else if (pkt.type === 'forfeit') {
+                battleOver = true;
+                SFX.victory();
+                showGameOver(true);
+                setLog('¡Tu rival se ha desconectado o huido! ¡Ganaste el combate online!');
+            }
+        }
+
+        function createOnlineRoom() {
+            SFX.select();
+            const code = generateRoomCode();
+            connectOnlineChannel(code, 'host');
+            document.getElementById('room-code-input').value = code;
+            document.getElementById('online-status-text').textContent = `Sala ${code} creada. Comparte el código con tu amigo.`;
+        }
+
+        function joinOnlineRoom() {
+            const input = document.getElementById('room-code-input');
+            const code = (input.value || '').trim().toUpperCase();
+            if (!code) {
+                SFX.notVery();
+                document.getElementById('online-status-text').textContent = 'Escribe un código de sala válido para unirte.';
+                return;
+            }
+            SFX.select();
+            connectOnlineChannel(code, 'guest');
+            document.getElementById('online-status-text').textContent = `Conectado a la sala ${code}. Elige tu equipo y pulsa ¡A LUCHAR!`;
+        }
+
+        function copyRoomCode() {
+            if (!onlineRoomCode) return;
+            SFX.click();
+            const temp = document.createElement('textarea');
+            temp.value = onlineRoomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            temp.remove();
+            document.getElementById('online-peer-state').textContent = `📋 Código ${onlineRoomCode} copiado`;
+        }
+
+        function waitForRemoteMove() {
+            if (onlineRemoteMovePayload) {
+                const payload = onlineRemoteMovePayload;
+                onlineRemoteMovePayload = null;
+                return Promise.resolve(payload);
+            }
+            return new Promise(resolve => {
+                onlinePendingTurnPromise = resolve;
+            });
+        }
+
+        /* =====================================================================
+         * 5. LÓGICA DEL CONSTRUCTOR DE EQUIPO
+         * ===================================================================== */
+        function initBuilder() {
+            renderGenFilters();
+            renderTypeFilters();
+            renderSavedTeamsBar();
+            renderTeamSlots();
+            renderRoster();
+            loadAllPokemonFromApi();
+        }
+
+        function renderGenFilters() {
+            const container = document.getElementById('gen-filters');
+            container.innerHTML = GENERATIONS.map(g => {
+                const active = activeGenFilter === g.id;
+                return `
+                    <button onclick="setGenFilter('${g.id}')"
+                        class="font-pixel text-[8px] sm:text-[9px] px-2 py-1.5 rounded border-2 border-gray-900 transition-transform ${active ? 'bg-indigo-600 text-white ring-2 ring-yellow-300 scale-105' : 'bg-white text-gray-900 hover:bg-indigo-50'}">
+                        ${g.label}
+                    </button>`;
+            }).join('');
+        }
+
+        function setGenFilter(genId) {
+            SFX.click();
+            activeGenFilter = genId;
+            renderGenFilters();
+            renderRoster();
+        }
+
+        function renderTypeFilters() {
+            const container = document.getElementById('type-filters');
+            const types = ['Todos', ...ALL_TYPES];
+            container.innerHTML = types.map(t => {
+                const active = activeTypeFilter === t;
+                const bg = t === 'Todos' ? '#2d3436' : TYPE_COLORS[t];
+                return `
+                    <button onclick="setTypeFilter('${t}')"
+                        class="font-pixel text-[8px] sm:text-[9px] px-2 py-1.5 rounded border-2 border-gray-900 transition-transform ${active ? 'ring-2 ring-yellow-300 scale-105' : 'opacity-85 hover:opacity-100'}"
+                        style="background:${bg}; color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,0.6);">
+                        ${t}
+                    </button>`;
+            }).join('');
+        }
+
+        function setTypeFilter(type) {
+            SFX.click();
+            activeTypeFilter = type;
+            renderTypeFilters();
+            renderRoster();
+        }
+
+        function renderTeamSlots() {
+            const container = document.getElementById('team-slots');
+            const badge = document.getElementById('team-count-badge');
+            const startBtn = document.getElementById('btn-start-battle');
+
+            badge.textContent = `${selectedTeamIds.length}/6`;
+            startBtn.disabled = selectedTeamIds.length === 0;
+
+            let html = '';
+            for (let i = 0; i < 6; i++) {
+                const id = selectedTeamIds[i];
+                if (id !== undefined) {
+                    const p = POKEMON_ROSTER.find(x => x.id === id) || { id, name: `#${id}` };
+                    const candidates = getSpriteCandidates(p.id, false);
+                    html += `
+                        <div class="relative bg-white border-3 border-gray-800 rounded-lg p-1.5 flex flex-col items-center justify-center shadow-sm cursor-pointer hover:bg-red-50 transition" style="border-width:3px;" onclick="removeFromTeam(${i})" title="Quitar a ${p.name}">
+                            <span class="absolute top-0.5 right-1 text-red-600 font-pixel text-[9px]">×</span>
+                            <img src="${candidates[0]}" data-candidates='${JSON.stringify(candidates)}' data-candidate-idx="0" onerror="handleSpriteError(this, ${p.id}, false)" alt="${p.name}" class="pixelated w-12 h-12 sm:w-14 sm:h-14 object-contain">
+                            <span class="font-pixel text-[8px] text-gray-900 truncate w-full text-center">${p.name}</span>
+                        </div>`;
+                } else {
+                    html += `
+                        <div class="bg-black/10 border-2 border-dashed border-gray-600 rounded-lg p-1.5 flex flex-col items-center justify-center h-[84px]">
+                            <span class="font-pixel text-[8px] text-gray-500">LIBRE</span>
+                        </div>`;
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        function renderRoster() {
+            const rawQuery = document.getElementById('search-input').value.trim().toLowerCase();
+            const cleanNumQuery = rawQuery.replace(/^#/, '');
+
+            const filtered = POKEMON_ROSTER.filter(p => {
+                const matchName = p.name.toLowerCase().includes(rawQuery);
+                const matchId = cleanNumQuery !== '' && (
+                    String(p.id).includes(cleanNumQuery) ||
+                    String(p.id).padStart(4, '0').includes(cleanNumQuery)
+                );
+                const matchGen = activeGenFilter === 'Todas' || String(p.gen) === activeGenFilter;
+                const matchType = activeTypeFilter === 'Todos' || p.types.includes(activeTypeFilter);
+                return (matchName || matchId) && matchGen && matchType;
+            });
+
+            document.getElementById('roster-count-label').textContent = `${filtered.length} / ${POKEMON_ROSTER.length} Pokémon`;
+
+            const grid = document.getElementById('roster-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-2xl text-gray-600">No se encontraron Pokémon con ese filtro.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const isSelected = selectedTeamIds.includes(p.id);
+                const badges = p.types.map(t => `<span class="type-badge" style="background:${TYPE_COLORS[t]}">${t}</span>`).join(' ');
+                const candidates = getSpriteCandidates(p.id, false);
+                return `
+                    <button onclick="addToTeam(${p.id})"
+                        class="text-left bg-white border-3 border-gray-800 rounded-xl p-2 flex flex-col items-center gap-1 transition-all hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${isSelected ? 'ring-3 ring-green-500 bg-green-50' : ''}"
+                        style="border-width:3px;">
+                        <div class="w-full flex items-center justify-between text-xs text-gray-500 font-bold">
+                            <span>#${String(p.id).padStart(4, '0')}</span>
+                            <span class="text-green-700">${isSelected ? '✓' : '+'}</span>
+                        </div>
+                        <img src="${candidates[0]}" data-candidates='${JSON.stringify(candidates)}' data-candidate-idx="0" onerror="handleSpriteError(this, ${p.id}, false)" alt="${p.name}" class="pixelated w-16 h-16 sm:w-20 sm:h-20 object-contain">
+                        <div class="font-pixel text-[9px] sm:text-[10px] text-gray-900 text-center truncate w-full">${p.name}</div>
+                        <div class="flex flex-wrap justify-center gap-1 mt-0.5">${badges}</div>
+                        <div class="w-full flex justify-between text-sm text-gray-700 font-bold mt-1 px-1 border-t border-gray-200 pt-0.5">
+                            <span>PS ${p.hp}</span>
+                            <span>ATQ ${p.atk}</span>
+                            <span>VEL ${p.spe}</span>
+                        </div>
+                    </button>`;
+            }).join('');
+        }
+
+        function addToTeam(id) {
+            if (selectedTeamIds.length >= 6) {
+                SFX.notVery();
+                return;
+            }
+            SFX.select();
+            selectedTeamIds.push(id);
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        function removeFromTeam(index) {
+            SFX.click();
+            selectedTeamIds.splice(index, 1);
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        function clearTeam() {
+            SFX.click();
+            selectedTeamIds = [];
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        function fillRandomTeam() {
+            SFX.select();
+            const pool = [...POKEMON_ROSTER].sort(() => Math.random() - 0.5);
+            selectedTeamIds = pool.slice(0, 6).map(p => p.id);
+            renderTeamSlots();
+            renderRoster();
+        }
+
+        /* =====================================================================
+         * 6. CLONACIÓN DE POKÉMON E INICIO DE BATALLA
+         * ===================================================================== */
+        function createBattleInstance(id) {
+            const base = POKEMON_ROSTER.find(p => p.id === id) || {
+                id,
+                gen: getGenerationById(id),
+                name: `Pokémon #${id}`,
+                types: ['Normal'],
+                hp: 165,
+                atk: 92,
+                spe: 75,
+                moves: buildMovesetForPokemon(id, ['Normal'], 92)
+            };
+            return {
+                ...base,
+                level: 50,
+                exp: 0,
+                nextExp: 100,
+                status: null, // 'PAR' | 'QUE' | 'ENV' | 'DOR' | null
+                sleepTurns: 0,
+                atkStage: 0,
+                defStage: 0,
+                maxHp: base.hp,
+                currentHp: base.hp,
+                moves: base.moves.map(mv => ({ ...mv }))
+            };
+        }
+
+        function togglePlayerSpriteView() {
+            SFX.click();
+            playerSpriteMode = playerSpriteMode === 'back' ? 'front' : 'back';
+            const btn = document.getElementById('btn-sprite-view');
+            btn.textContent = playerSpriteMode === 'back' ? 'VISTA: ESPALDA GBA' : 'VISTA: FRONTAL';
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.dataset.id = '';
+            updateBattleUI(true);
+        }
+
+        function buildEnemyTeam(rivalKey) {
+            if (rivalKey !== 'random' && RIVAL_PRESETS[rivalKey]) {
+                return {
+                    label: RIVAL_PRESETS[rivalKey].label,
+                    team: RIVAL_PRESETS[rivalKey].ids.map(id => createBattleInstance(id))
+                };
+            }
+            const pool = [...POKEMON_ROSTER].sort(() => Math.random() - 0.5);
+            return {
+                label: 'Entrenador Rival',
+                team: pool.slice(0, 6).map(p => createBattleInstance(p.id))
+            };
+        }
+
+        function startBattle() {
+            if (selectedTeamIds.length === 0) return;
+            SFX.select();
+
+            if (isOnlineMode && !onlineRoomCode) {
+                createOnlineRoom();
+            }
+
+            const rivalKey = document.getElementById('rival-select').value;
+            const enemyData = isOnlineMode
+                ? { label: `Amigo · Sala ${onlineRoomCode}`, team: selectedTeamIds.map(id => createBattleInstance(id)) }
+                : buildEnemyTeam(rivalKey);
+
+            playerTeam = selectedTeamIds.map(id => createBattleInstance(id));
+            enemyTeam = enemyData.team;
+            playerIdx = 0;
+            enemyIdx = 0;
+            battleBusy = false;
+            battleOver = false;
+            isForcedSwitch = false;
+            isReviveMode = false;
+            onlineRemoteMovePayload = null;
+            onlineRemoteSwitchPayload = null;
+
+            bagItems = {
+                pocion: { name: 'Poción', desc: '+50 PS', qty: 3, heal: 50, revive: false },
+                superpocion: { name: 'Superpoción', desc: '+100 PS', qty: 2, heal: 100, revive: false },
+                hiperpocion: { name: 'Hiperpoción', desc: '+180 PS', qty: 1, heal: 180, revive: false },
+                revivir: { name: 'Revivir', desc: '50% PS', qty: 2, heal: 0, revive: true }
+            };
+
+            document.getElementById('rival-banner').textContent = `VS. ${enemyData.label.toUpperCase()}`;
+            document.getElementById('view-builder').classList.add('hidden');
+            document.getElementById('view-battle').classList.remove('hidden');
+            document.getElementById('view-battle').classList.add('flex');
+            document.getElementById('btn-nav-builder').classList.remove('hidden');
+
+            if (isOnlineMode) {
+                broadcastOnlinePacket({ type: 'team_ready', teamIds: selectedTeamIds });
+                pollOnlineRelay(onlineRoomCode);
+            }
+
+            document.getElementById('log-history').textContent = '';
+            updateBattleUI(true);
+            openMainMenu();
+            setLog(`¡${enemyData.label} envía a ${enemyTeam[0].name}! ¡Adelante, ${playerTeam[0].name}!`);
+        }
+
+        function backToBuilder() {
+            SFX.click();
+            if (isOnlineMode && onlineRoomCode) {
+                broadcastOnlinePacket({ type: 'forfeit' });
+                cleanupOnlineConnection(false);
+                document.getElementById('online-peer-state').textContent = 'Saliste de la sala.';
+            }
+            document.getElementById('view-battle').classList.add('hidden');
+            document.getElementById('view-battle').classList.remove('flex');
+            document.getElementById('view-builder').classList.remove('hidden');
+            document.getElementById('btn-nav-builder').classList.add('hidden');
+        }
+
+        function confirmBackToBuilder() {
+            if (battleOver) {
+                backToBuilder();
+                return;
+            }
+            SFX.click();
+            document.getElementById('confirm-text').textContent = '¿Quieres volver al Constructor de Equipo y terminar este combate?';
+            confirmCallback = backToBuilder;
+            document.getElementById('modal-confirm').classList.remove('hidden');
+        }
+
+        function executeConfirmYes() {
+            closeConfirmModal();
+            if (confirmCallback) confirmCallback();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        /* =====================================================================
+         * 7. ACTUALIZACIÓN DE INTERFAZ DE BATALLA
+         * ===================================================================== */
+        function setLog(text) {
+            const logEl = document.getElementById('battle-log');
+            const histEl = document.getElementById('log-history');
+            if (logEl.textContent && logEl.textContent !== text) {
+                histEl.textContent = logEl.textContent;
+            }
+            logEl.textContent = text;
+        }
+
+        function hpColor(pct) {
+            if (pct > 50) return '#22c55e'; // Verde
+            if (pct > 20) return '#eab308'; // Amarillo
+            return '#ef4444'; // Rojo
+        }
+
+        const STATUS_STYLES = {
+            PAR: { label: 'PAR', bg: '#eab308' },
+            QUE: { label: 'QUE', bg: '#ef4444' },
+            ENV: { label: 'ENV', bg: '#a855f7' },
+            DOR: { label: 'DOR', bg: '#64748b' }
+        };
+
+        function applyStatusBadge(el, status) {
+            if (!status || !STATUS_STYLES[status]) {
+                el.classList.add('hidden');
+                el.textContent = '';
+                return;
+            }
+            el.classList.remove('hidden');
+            el.textContent = STATUS_STYLES[status].label;
+            el.style.backgroundColor = STATUS_STYLES[status].bg;
+        }
+
+        function spawnFloatingPopup(targetSide, text, bg = '#fef08a', color = '#111827') {
+            const anchor = document.getElementById(targetSide === 'player' ? 'player-fx-anchor' : 'enemy-fx-anchor');
+            if (!anchor) return;
+            const pop = document.createElement('div');
+            pop.className = 'floating-popup';
+            pop.textContent = text;
+            pop.style.backgroundColor = bg;
+            pop.style.color = color;
+            anchor.appendChild(pop);
+            setTimeout(() => pop.remove(), 1200 / battleSpeedMultiplier);
+        }
+
+        function renderPokeballDots(team) {
+            let html = '';
+            for (let i = 0; i < 6; i++) {
+                if (i >= team.length) {
+                    html += `<span class="pokeball-dot empty"></span>`;
+                } else if (team[i].currentHp <= 0) {
+                    html += `<span class="pokeball-dot fainted"></span>`;
+                } else {
+                    html += `<span class="pokeball-dot"></span>`;
+                }
+            }
+            return html;
+        }
+
+        function updateBattleUI(animateSpawn = false) {
+            const p = playerTeam[playerIdx];
+            const e = enemyTeam[enemyIdx];
+
+            // HUD Jugador
+            document.getElementById('player-name').textContent = p.name.toUpperCase();
+            document.getElementById('player-level').textContent = `Nv.${p.level}`;
+            applyStatusBadge(document.getElementById('player-status-badge'), p.status);
+            document.getElementById('player-hp-text').textContent = `${p.currentHp}/${p.maxHp}`;
+            const pPct = Math.max(0, (p.currentHp / p.maxHp) * 100);
+            const pBar = document.getElementById('player-hp-bar');
+            pBar.style.width = `${pPct}%`;
+            pBar.style.backgroundColor = hpColor(pPct);
+            document.getElementById('player-balls').innerHTML = renderPokeballDots(playerTeam);
+            const expPct = Math.min(100, Math.max(0, (p.exp / p.nextExp) * 100));
+            document.getElementById('player-exp-bar').style.width = `${expPct}%`;
+
+            // HUD Enemigo
+            document.getElementById('enemy-name').textContent = e.name.toUpperCase();
+            document.getElementById('enemy-level').textContent = `Nv.${e.level}`;
+            applyStatusBadge(document.getElementById('enemy-status-badge'), e.status);
+            document.getElementById('enemy-hp-text').textContent = `${e.currentHp}/${e.maxHp}`;
+            const ePct = Math.max(0, (e.currentHp / e.maxHp) * 100);
+            const eBar = document.getElementById('enemy-hp-bar');
+            eBar.style.width = `${ePct}%`;
+            eBar.style.backgroundColor = hpColor(ePct);
+            document.getElementById('enemy-balls').innerHTML = renderPokeballDots(enemyTeam);
+
+            // Sprites
+            const pSprite = document.getElementById('player-sprite');
+            const eSprite = document.getElementById('enemy-sprite');
+            const pKey = `${p.id}-${playerSpriteMode}`;
+
+            if (pSprite.dataset.id !== pKey) {
+                pSprite.dataset.id = pKey;
+                pSprite.onerror = () => handleSpriteError(pSprite, p.id, playerSpriteMode === 'back');
+                applySpriteUrl(pSprite, p.id, playerSpriteMode === 'back');
+                pSprite.className = 'pixelated sprite-idle battle-sprite-img z-10 -mb-2 drop-shadow-[0_6px_4px_rgba(0,0,0,0.3)]';
+                if (animateSpawn) triggerAnim(pSprite, 'spawn-in', 420);
+            }
+
+            if (eSprite.dataset.id !== String(e.id)) {
+                eSprite.dataset.id = String(e.id);
+                eSprite.onerror = () => handleSpriteError(eSprite, e.id, false);
+                applySpriteUrl(eSprite, e.id, false);
+                eSprite.className = 'pixelated sprite-idle battle-sprite-img z-10 -mb-2 drop-shadow-[0_6px_4px_rgba(0,0,0,0.28)]';
+                if (animateSpawn) triggerAnim(eSprite, 'spawn-in', 420);
+            }
+        }
+
+        function triggerAnim(el, cls, ms) {
+            el.classList.remove(cls);
+            void el.offsetWidth;
+            el.classList.add(cls);
+            if (ms > 0) setTimeout(() => el.classList.remove(cls), ms);
+        }
+
+        function hideAllSubmenus() {
+            ['menu-main', 'menu-moves', 'menu-bag', 'menu-gameover'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+                document.getElementById(id).classList.remove('flex', 'grid');
+            });
+        }
+
+        function openMainMenu() {
+            if (battleOver) return;
+            hideAllSubmenus();
+            const m = document.getElementById('menu-main');
+            m.classList.remove('hidden');
+            m.classList.add('grid');
+        }
+
+        function openMovesMenu() {
+            if (battleBusy || battleOver) return;
+            SFX.click();
+            hideAllSubmenus();
+            const menu = document.getElementById('menu-moves');
+            menu.classList.remove('hidden');
+            menu.classList.add('flex');
+
+            const p = playerTeam[playerIdx];
+            const grid = document.getElementById('moves-grid');
+            grid.innerHTML = p.moves.map((mv, i) => {
+                const bg = TYPE_COLORS[mv.type] || '#666';
+                const disabled = mv.pp <= 0 ? 'disabled' : '';
+                const tag = mv.power > 0 ? `POT ${mv.power}` : 'ESTADO';
+                return `
+                    <button ${disabled} onclick="playerUseMove(${i})"
+                        class="gba-btn text-white text-left px-2.5 py-2 flex flex-col justify-between leading-tight"
+                        style="background:${bg}; text-shadow:1px 1px 0 rgba(0,0,0,0.65);">
+                        <span class="text-[9px] sm:text-[10px] truncate w-full">${mv.name}</span>
+                        <div class="flex justify-between w-full text-[8px] mt-1 opacity-95 font-sans font-bold">
+                            <span>${mv.type.toUpperCase()} · ${tag}</span>
+                            <span>PP ${mv.pp}/${mv.maxPp}</span>
+                        </div>
+                    </button>`;
+            }).join('');
+        }
+
+        function openBagMenu() {
+            if (battleBusy || battleOver) return;
+            SFX.click();
+            hideAllSubmenus();
+            const menu = document.getElementById('menu-bag');
+            menu.classList.remove('hidden');
+            menu.classList.add('flex');
+
+            const grid = document.getElementById('bag-grid');
+            grid.innerHTML = Object.entries(bagItems).map(([key, item]) => `
+                <button ${item.qty <= 0 ? 'disabled' : ''} onclick="useBagItem('${key}')"
+                    class="gba-btn bg-amber-100 text-gray-900 px-2 py-2 flex flex-col items-start justify-between">
+                    <span class="text-[9px] sm:text-[10px]">${item.name}</span>
+                    <div class="flex justify-between w-full text-xs font-sans font-bold text-gray-700 mt-1">
+                        <span>${item.desc}</span>
+                        <span class="text-blue-700">x${item.qty}</span>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function openSwitchMenu(forced = false, reviveMode = false) {
+            isForcedSwitch = forced;
+            isReviveMode = reviveMode;
+            SFX.click();
+            const modal = document.getElementById('modal-pokemon');
+            const title = document.getElementById('modal-pokemon-title');
+            const closeBtn = document.getElementById('modal-pokemon-close');
+            const list = document.getElementById('modal-pokemon-list');
+
+            title.textContent = reviveMode ? 'ELIGE A QUIÉN REVIVIR' : 'ELIGE UN POKÉMON';
+            closeBtn.classList.toggle('hidden', forced);
+
+            list.innerHTML = playerTeam.map((p, idx) => {
+                const isCurrent = idx === playerIdx && !reviveMode;
+                const isFainted = p.currentHp <= 0;
+                const disabled = reviveMode ? !isFainted : (isFainted || isCurrent);
+                const pct = Math.max(0, (p.currentHp / p.maxHp) * 100);
+                const candidates = getSpriteCandidates(p.id, false);
+                return `
+                    <button ${disabled ? 'disabled' : ''} onclick="handlePokemonModalClick(${idx})"
+                        class="bg-white border-3 border-gray-800 rounded-xl p-2 flex items-center gap-2 text-left hover:bg-blue-50 disabled:opacity-50"
+                        style="border-width:3px;">
+                        <img src="${candidates[0]}" data-candidates='${JSON.stringify(candidates)}' data-candidate-idx="0" onerror="handleSpriteError(this, ${p.id}, false)" alt="${p.name}" class="pixelated w-12 h-12 object-contain flex-shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-pixel text-[8px] text-gray-900 truncate">${p.name}</span>
+                                <span class="font-pixel text-[8px] text-gray-600">Nv.${p.level}</span>
+                            </div>
+                            <div class="hp-track my-1">
+                                <div class="hp-fill" style="width:${pct}%; background:${hpColor(pct)};"></div>
+                            </div>
+                            <div class="text-xs font-bold text-gray-700">${p.currentHp}/${p.maxHp} PS${isCurrent ? ' · ACTUAL' : ''}</div>
+                        </div>
+                    </button>`;
+            }).join('');
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeSwitchMenu() {
+            if (isForcedSwitch) return;
+            SFX.click();
+            document.getElementById('modal-pokemon').classList.add('hidden');
+            isReviveMode = false;
+        }
+
+        async function handlePokemonModalClick(targetIdx) {
+            if (battleBusy || battleOver) return;
+            const target = playerTeam[targetIdx];
+            if (!target) return;
+
+            document.getElementById('modal-pokemon').classList.add('hidden');
+
+            if (isReviveMode) {
+                isReviveMode = false;
+                const revItem = bagItems.revivir;
+                if (!revItem || revItem.qty <= 0 || target.currentHp > 0) {
+                    openMainMenu();
+                    return;
+                }
+                battleBusy = true;
+                revItem.qty--;
+                target.currentHp = Math.max(1, Math.floor(target.maxHp * 0.5));
+                target.status = null;
+                SFX.heal();
+                openMainMenu();
+                setLog(`¡Usaste Revivir! ${target.name} recuperó ${target.currentHp} PS.`);
+                updateBattleUI();
+                await sleep(1100);
+                await enemyTurn();
+                battleBusy = false;
+                if (!battleOver) openMainMenu();
+                return;
+            }
+
+            if (targetIdx === playerIdx || target.currentHp <= 0) {
+                openMainMenu();
+                return;
+            }
+
+            const wasForced = isForcedSwitch;
+            isForcedSwitch = false;
+            battleBusy = true;
+            openMainMenu();
+
+            playerIdx = targetIdx;
+            const pSprite = document.getElementById('player-sprite');
+            pSprite.dataset.id = '';
+            updateBattleUI(true);
+            SFX.select();
+            setLog(`¡Adelante, ${playerTeam[playerIdx].name}!`);
+            if (isOnlineMode) {
+                broadcastOnlinePacket({ type: 'switch_mon', nextEnemyIdx: playerIdx });
+            }
+            await sleep(950);
+
+            if (!wasForced) {
+                await enemyTurn();
+            } else {
+                setLog(`¿Qué debería hacer ${playerTeam[playerIdx].name}?`);
+            }
+
+            battleBusy = false;
+            if (!battleOver) openMainMenu();
+        }
+
+        /* =====================================================================
+         * 9. USO DE OBJETOS DE LA MOCHILA
+         * ===================================================================== */
+        async function useBagItem(key) {
+            const item = bagItems[key];
+            if (!item || item.qty <= 0 || battleBusy || battleOver) return;
+
+            if (item.revive) {
+                const anyFainted = playerTeam.some(p => p.currentHp <= 0);
+                if (!anyFainted) {
+                    SFX.notVery();
+                    setLog('Ninguno de tus Pokémon está debilitado.');
+                    return;
+                }
+                openSwitchMenu(false, true);
+                return;
+            }
+
+            const p = playerTeam[playerIdx];
+            if (p.currentHp >= p.maxHp) {
+                SFX.notVery();
+                setLog(`${p.name} ya tiene todos sus PS al máximo.`);
+                return;
+            }
+
+            battleBusy = true;
+            item.qty--;
+            const healed = Math.min(item.heal, p.maxHp - p.currentHp);
+            p.currentHp += healed;
+            SFX.heal();
+            openMainMenu();
+            setLog(`¡Usaste ${item.name}! ${p.name} recuperó ${healed} PS.`);
+            updateBattleUI();
+            await sleep(1100);
+
+            await enemyTurn();
+            battleBusy = false;
+            if (!battleOver) openMainMenu();
+        }
+
+        /* =====================================================================
+         * 10. MOTOR DE COMBATE POR TURNOS, ESTADOS Y EXPERIENCIA
+         * ===================================================================== */
+        const sleep = ms => new Promise(res => setTimeout(res, Math.round(ms / battleSpeedMultiplier)));
+
+        function stageMultiplier(stage) {
+            return stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage);
+        }
+
+        function calcDamage(attacker, defender, move) {
+            if (Math.random() * 100 > move.acc) {
+                return { missed: true, dmg: 0, eff: 1, crit: false };
+            }
+            const eff = getEffectiveness(move.type, defender.types);
+            if (eff === 0) {
+                return { missed: false, dmg: 0, eff: 0, crit: false };
+            }
+            const stab = attacker.types.includes(move.type) ? 1.5 : 1.0;
+            const crit = Math.random() < (1 / 12);
+            const critMult = crit ? 1.5 : 1.0;
+            const burnMult = attacker.status === 'QUE' ? 0.65 : 1.0;
+            const atkMult = stageMultiplier(attacker.atkStage || 0);
+            const defMult = stageMultiplier(defender.defStage || 0);
+            const variance = 0.85 + Math.random() * 0.15;
+            const raw = (((move.power * (attacker.atk / 100) * atkMult) / defMult) * 0.55 + 6) * stab * eff * critMult * burnMult * variance;
+            return {
+                missed: false,
+                dmg: Math.max(1, Math.round(raw)),
+                eff,
+                crit
+            };
+        }
+
+        async function canActWithStatus(mon, side) {
+            if (!mon.status) return true;
+            if (mon.status === 'DOR') {
+                if (mon.sleepTurns > 0) {
+                    mon.sleepTurns--;
+                    setLog(`${mon.name} está profundamente dormido...`);
+                    spawnFloatingPopup(side, 'DORMIDO Zzz', '#cbd5e1', '#0f172a');
+                    await sleep(850);
+                    return false;
+                }
+                mon.status = null;
+                updateBattleUI();
+                setLog(`¡${mon.name} se despertó!`);
+                await sleep(800);
+                return true;
+            }
+            if (mon.status === 'PAR' && Math.random() < 0.25) {
+                setLog(`¡${mon.name} está paralizado y no puede moverse!`);
+                spawnFloatingPopup(side, 'PARALIZADO ⚡', '#fef08a', '#111827');
+                await sleep(900);
+                return false;
+            }
+            return true;
+        }
+
+        async function applyEndTurnStatus(mon, side) {
+            if (mon.currentHp <= 0 || !mon.status) return false;
+            if (mon.status === 'QUE' || mon.status === 'ENV') {
+                const dmg = Math.max(1, Math.round(mon.maxHp * 0.08));
+                mon.currentHp = Math.max(0, mon.currentHp - dmg);
+                SFX.hit();
+                const label = mon.status === 'QUE' ? 'QUEMADURA' : 'VENENO';
+                spawnFloatingPopup(side, `-${dmg} ${label}`, '#fecaca', '#7f1d1d');
+                updateBattleUI();
+                setLog(`${mon.name} sufre daño por ${label.toLowerCase()} (-${dmg} PS).`);
+                await sleep(850);
+                if (mon.currentHp <= 0) {
+                    SFX.faint();
+                    const spr = document.getElementById(side === 'player' ? 'player-sprite' : 'enemy-sprite');
+                    spr.classList.add('faint-down');
+                    setLog(`¡${mon.name} se ha debilitado!`);
+                    await sleep(850);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        async function awardExpToPlayer(defeatedEnemy) {
+            const p = playerTeam[playerIdx];
+            if (!p || p.currentHp <= 0) return;
+            const gained = 35 + Math.round(defeatedEnemy.maxHp * 0.15);
+            p.exp += gained;
+            setLog(`¡${p.name} ganó ${gained} EXP!`);
+            updateBattleUI();
+            await sleep(850);
+
+            while (p.exp >= p.nextExp) {
+                p.exp -= p.nextExp;
+                p.level += 1;
+                p.nextExp = Math.round(p.nextExp * 1.25);
+                p.maxHp += 8;
+                p.currentHp = Math.min(p.maxHp, p.currentHp + 10);
+                p.atk += 4;
+                p.spe += 3;
+                SFX.levelUp();
+                spawnFloatingPopup('player', `¡NV.${p.level}!`, '#86efac', '#052e16');
+                updateBattleUI();
+                setLog(`¡${p.name} subió al nivel ${p.level}!`);
+                await sleep(950);
+            }
+        }
+
+        async function executeAttack(attacker, defender, move, isPlayerAttacking) {
+            const attSide = isPlayerAttacking ? 'player' : 'enemy';
+            const defSide = isPlayerAttacking ? 'enemy' : 'player';
+            const attSprite = document.getElementById(isPlayerAttacking ? 'player-sprite' : 'enemy-sprite');
+            const defSprite = document.getElementById(isPlayerAttacking ? 'enemy-sprite' : 'player-sprite');
+
+            const canMove = await canActWithStatus(attacker, attSide);
+            if (!canMove) return;
+
+            setLog(`¡${attacker.name} usó ${move.name}!`);
+            triggerAnim(attSprite, isPlayerAttacking ? 'lunge-player' : 'lunge-enemy', 400);
+            await sleep(360);
+
+            // Movimientos de estado o mejora
+            if (move.power === 0 && move.extra) {
+                if (Math.random() * 100 > move.acc) {
+                    SFX.notVery();
+                    setLog(`¡El ataque de ${attacker.name} falló!`);
+                    await sleep(800);
+                    return;
+                }
+                if (move.extra.kind === 'buff') {
+                    SFX.status();
+                    if (move.extra.stat === 'atk') {
+                        attacker.atkStage = Math.min(4, (attacker.atkStage || 0) + move.extra.stages);
+                        spawnFloatingPopup(attSide, 'ATQ ↑', '#bfdbfe', '#1e3a8a');
+                        setLog(`¡Subió mucho el Ataque de ${attacker.name}!`);
+                    } else {
+                        attacker.defStage = Math.min(4, (attacker.defStage || 0) + move.extra.stages);
+                        spawnFloatingPopup(attSide, 'DEF ↑', '#bbf7d0', '#14532d');
+                        setLog(`¡Subió mucho la Defensa de ${attacker.name}!`);
+                    }
+                    await sleep(850);
+                    return;
+                }
+                if (move.extra.kind === 'status') {
+                    if (defender.status) {
+                        SFX.notVery();
+                        setLog(`${defender.name} ya sufre un problema de estado.`);
+                        await sleep(800);
+                        return;
+                    }
+                    SFX.status();
+                    defender.status = move.extra.status;
+                    if (move.extra.status === 'DOR') {
+                        defender.sleepTurns = 1 + Math.floor(Math.random() * 2);
+                    }
+                    updateBattleUI();
+                    const stMsg = {
+                        PAR: '¡Quedó paralizado!',
+                        QUE: '¡Sufrió una quemadura!',
+                        ENV: '¡Fue envenenado!',
+                        DOR: '¡Cayó dormido!'
+                    }[move.extra.status];
+                    spawnFloatingPopup(defSide, STATUS_STYLES[move.extra.status].label, '#fde68a', '#111827');
+                    setLog(`${defender.name} ${stMsg}`);
+                    await sleep(900);
+                    return;
+                }
+            }
+
+            const res = calcDamage(attacker, defender, move);
+            if (res.missed) {
+                SFX.notVery();
+                setLog(`¡El ataque de ${attacker.name} falló!`);
+                await sleep(850);
+                return;
+            }
+
+            if (res.eff === 0) {
+                SFX.notVery();
+                spawnFloatingPopup(defSide, 'NO AFECTA', '#e2e8f0', '#1e293b');
+                setLog(`¡No afecta a ${defender.name}...`);
+                await sleep(900);
+                return;
+            }
+
+            if (res.eff > 1) SFX.superHit();
+            else if (res.eff < 1) SFX.notVery();
+            else SFX.hit();
+
+            triggerAnim(defSprite, 'hit-shake', 460);
+            defender.currentHp = Math.max(0, defender.currentHp - res.dmg);
+            spawnFloatingPopup(defSide, `-${res.dmg} PS`, res.eff > 1 ? '#fed7aa' : '#fef08a', '#7c2d12');
+            if (res.crit) {
+                setTimeout(() => spawnFloatingPopup(defSide, '¡CRÍTICO!', '#fca5a5', '#7f1d1d'), 150);
+            }
+            updateBattleUI();
+
+            let msg = '';
+            if (res.crit) msg += '¡Un golpe crítico! ';
+            if (res.eff > 1) msg += '¡Es muy eficaz! ';
+            else if (res.eff < 1) msg += 'No es muy eficaz... ';
+            msg += `(-${res.dmg} PS)`;
+            setLog(msg.trim());
+            await sleep(1050);
+
+            if (defender.currentHp <= 0) {
+                SFX.faint();
+                defSprite.classList.add('faint-down');
+                setLog(`¡${defender.name} se ha debilitado!`);
+                await sleep(900);
+            }
+        }
+
+        function chooseEnemyMove(e, p) {
+            const scored = e.moves.map(mv => {
+                if (mv.power === 0) {
+                    const hasStatusAlready = Boolean(p.status);
+                    return { mv, score: hasStatusAlready ? 15 : 68 * (0.8 + Math.random() * 0.4) };
+                }
+                const eff = getEffectiveness(mv.type, p.types);
+                const stab = e.types.includes(mv.type) ? 1.3 : 1;
+                return { mv, score: mv.power * eff * stab * (0.8 + Math.random() * 0.4) };
+            });
+            scored.sort((a, b) => b.score - a.score);
+            return Math.random() < 0.72 ? scored[0].mv : e.moves[Math.floor(Math.random() * e.moves.length)];
+        }
+
+        async function playerUseMove(moveIndex) {
+            if (battleBusy || battleOver) return;
+            const p = playerTeam[playerIdx];
+            const e = enemyTeam[enemyIdx];
+            const pMove = p.moves[moveIndex];
+            if (!pMove || pMove.pp <= 0) return;
+
+            pMove.pp--;
+            battleBusy = true;
+            openMainMenu();
+
+            let eMove = null;
+            if (isOnlineMode) {
+                broadcastOnlinePacket({
+                    type: 'turn_action',
+                    action: {
+                        moveName: pMove.name,
+                        moveType: pMove.type,
+                        power: pMove.power,
+                        acc: pMove.acc,
+                        extra: pMove.extra || null
+                    }
+                });
+                setLog('Esperando a que tu amigo elija su movimiento...');
+                const remoteAct = await waitForRemoteMove();
+                if (remoteAct && remoteAct.forfeit) {
+                    battleBusy = false;
+                    return;
+                }
+                eMove = remoteAct
+                    ? {
+                        name: remoteAct.moveName || 'Placaje',
+                        type: remoteAct.moveType || 'Normal',
+                        power: typeof remoteAct.power === 'number' ? remoteAct.power : 60,
+                        acc: typeof remoteAct.acc === 'number' ? remoteAct.acc : 100,
+                        pp: 10,
+                        maxPp: 10,
+                        extra: remoteAct.extra || null
+                    }
+                    : chooseEnemyMove(e, p);
+            } else {
+                eMove = chooseEnemyMove(e, p);
+            }
+
+            const pSpe = p.spe * (p.status === 'PAR' ? 0.5 : 1);
+            const eSpe = e.spe * (e.status === 'PAR' ? 0.5 : 1);
+            const playerFirst = pSpe >= eSpe ? (pSpe > eSpe || Math.random() < 0.5) : false;
+
+            if (playerFirst) {
+                await executeAttack(p, e, pMove, true);
+                if (e.currentHp <= 0) {
+                    await handleEnemyFaint(e);
+                    battleBusy = false;
+                    return;
+                }
+                await executeAttack(e, p, eMove, false);
+                if (p.currentHp <= 0) {
+                    await handlePlayerFaint();
+                    battleBusy = false;
+                    return;
+                }
+            } else {
+                await executeAttack(e, p, eMove, false);
+                if (p.currentHp <= 0) {
+                    await handlePlayerFaint();
+                    battleBusy = false;
+                    return;
+                }
+                await executeAttack(p, e, pMove, true);
+                if (e.currentHp <= 0) {
+                    await handleEnemyFaint(e);
+                    battleBusy = false;
+                    return;
+                }
+            }
+
+            if (await applyEndTurnStatus(p, 'player')) {
+                await handlePlayerFaint();
+                battleBusy = false;
+                return;
+            }
+            if (await applyEndTurnStatus(e, 'enemy')) {
+                await handleEnemyFaint(e);
+                battleBusy = false;
+                return;
+            }
+
+            battleBusy = false;
+            if (!battleOver) {
+                setLog(`¿Qué debería hacer ${playerTeam[playerIdx].name}?`);
+                openMainMenu();
+            }
+        }
+
+        async function enemyTurn() {
+            const p = playerTeam[playerIdx];
+            const e = enemyTeam[enemyIdx];
+            const eMove = chooseEnemyMove(e, p);
+            await executeAttack(e, p, eMove, false);
+            if (p.currentHp <= 0) {
+                await handlePlayerFaint();
+            } else {
+                setLog(`¿Qué debería hacer ${p.name}?`);
+            }
+        }
+
+        async function handleEnemyFaint(defeatedEnemy = null) {
+            if (defeatedEnemy) {
+                await awardExpToPlayer(defeatedEnemy);
+            }
+            const nextIdx = enemyTeam.findIndex(x => x.currentHp > 0);
+            if (nextIdx === -1) {
+                battleOver = true;
+                SFX.victory();
+                showGameOver(true);
+                return false;
+            }
+            enemyIdx = nextIdx;
+            updateBattleUI(true);
+            setLog(`¡El rival saca a ${enemyTeam[enemyIdx].name}!`);
+            await sleep(950);
+            setLog(`¿Qué debería hacer ${playerTeam[playerIdx].name}?`);
+            openMainMenu();
+            return false;
+        }
+
+        async function handlePlayerFaint() {
+            const anyAlive = playerTeam.some(x => x.currentHp > 0);
+            if (!anyAlive) {
+                battleOver = true;
+                showGameOver(false);
+                return;
+            }
+            openSwitchMenu(true, false);
+        }
+
+        function showGameOver(playerWon) {
+            hideAllSubmenus();
+            const box = document.getElementById('menu-gameover');
+            box.classList.remove('hidden');
+            box.classList.add('flex');
+            const title = document.getElementById('gameover-title');
+            if (playerWon) {
+                title.textContent = '🏆 ¡HAS GANADO EL COMBATE!';
+                title.className = 'font-pixel text-xs sm:text-sm text-center text-green-700';
+                setLog('¡Increíble victoria! Has derrotado a todo el equipo rival.');
+            } else {
+                title.textContent = '💀 HAS SIDO DERROTADO';
+                title.className = 'font-pixel text-xs sm:text-sm text-center text-red-700';
+                setLog('No te quedan Pokémon en pie... ¡Inténtalo de nuevo!');
+            }
+        }
+
+        /* Arranque */
+        window.addEventListener('DOMContentLoaded', () => {
+            initBuilder();
+        });
+    </script>
+</body>
+</html>
